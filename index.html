@@ -379,6 +379,48 @@
   @media (display-mode: standalone){ .install-pill{display:none !important} }
 
   .bol-thumb{width:72px; height:72px; object-fit:cover; border-radius:10px; border:1px solid var(--line); flex:none}
+
+  /* ---- Driver invites ---- */
+  .drv{align-items:flex-start}
+  .drv .d-top{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px}
+  .drv-pill{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; border-radius:999px; padding:3px 11px; border:1.5px solid #4b5563; color:var(--panel-muted)}
+  .drv-pill.pending{border-color:var(--amber); color:var(--amber)}
+  .drv-pill.accepted{border-color:var(--green); color:#4fd1a1; background:rgba(29,158,108,.14)}
+  .drv-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+  .drv-actions .ws-btn{color:var(--panel-ink); border-color:#39424e; text-decoration:none}
+  .drv-actions .ws-btn.invite{background:var(--amber); border-color:var(--amber); color:#1a1206}
+  .drv-actions .ws-btn.linkish{border-style:dashed}
+  .drv-note{margin-top:8px; font-size:13.5px; color:var(--panel-muted); word-break:break-all}
+  .drv-note a{color:var(--amber)}
+  .drv-flash{font-size:13.5px; font-weight:700; color:#4fd1a1; align-self:center}
+
+  /* ---- Driver invite / dock view ---- */
+  #invite-view{padding:24px 0 40px}
+  #invite-view[hidden]{display:none}
+  .inv-card{max-width:620px; margin:0 auto; background:var(--asphalt); color:var(--panel-ink); border:1px solid #2b333d; border-radius:22px; padding:28px 24px}
+  .inv-card .inv-kicker{display:inline-block; font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--amber); margin-bottom:8px}
+  .inv-card h2{font-size:34px; font-weight:700; text-transform:uppercase}
+  .inv-card .inv-lede{margin-top:10px; color:var(--panel-muted); font-size:18px}
+  .inv-card .inv-lede strong{color:var(--panel-ink)}
+  .inv-facts{display:grid; gap:8px; margin-top:18px}
+  .inv-fact{display:flex; justify-content:space-between; gap:12px; background:var(--asphalt2); border:1px solid #39424e; border-radius:12px; padding:10px 14px}
+  .inv-fact span{color:var(--panel-muted)}
+  .inv-fact strong{text-align:right; word-break:break-word}
+  .inv-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:20px}
+  .inv-actions .ws-btn{color:var(--panel-ink); border-color:#39424e; text-decoration:none}
+  .inv-actions .ws-btn.primary{background:var(--amber); border-color:var(--amber); color:#1a1206}
+  .inv-perms{display:grid; gap:6px; margin-top:16px}
+  .inv-perm{font-size:15px; color:var(--panel-muted)}
+  .inv-perm.ok{color:#4fd1a1}
+  .inv-perm.bad{color:#f08a8a}
+  .inv-status{margin-top:18px; padding:14px 16px; border-radius:14px; background:rgba(29,158,108,.14); border:1.5px solid var(--green); font-weight:600}
+  .inv-clock{margin-top:18px; font-family:"IBM Plex Mono",monospace; font-size:52px; font-weight:600; letter-spacing:.02em; color:var(--amber)}
+  .inv-gps{margin-top:8px; font-family:"IBM Plex Mono",monospace; font-size:14px; color:var(--panel-muted); word-break:break-word}
+  .inv-recip{margin:8px 0 0; padding-left:20px; color:var(--panel-ink)}
+  .inv-recip li{margin-top:4px}
+  .inv-h{margin-top:22px; font-size:22px; font-weight:600; text-transform:uppercase}
+  .inv-card .honest{margin-top:20px}
+  .inv-error{border-color:var(--red)}
 </style>
 </head>
 <body>
@@ -669,8 +711,55 @@
         <button type="button" class="ws-btn" id="test-alert">Send test alert</button>
         <span class="alerts-status" id="alerts-status"></span>
       </div>
+      <p class="honest">Tap <strong>Send Invite Text</strong> on a driver to open your phone's Messages app with their number and a ClockMyLoad accept link already filled in — just tap Send. The link carries the invite details, so it opens the Driver Invite screen on the driver's phone right away. Until cloud sync is connected, the driver's acceptance is saved on their phone only, so use <strong>Mark accepted</strong> here once they tell you they've accepted.</p>
       <p class="honest">Device alerts pop up on <strong>this</strong> device/browser only, when you allow notifications. Sending alerts to a driver’s own cell phone on another device (push or SMS) needs a backend to be connected next — for example Supabase + Web Push, or Twilio for SMS. Until then, a driver’s saved “Phone alerts” setting is stored with the driver but nothing is sent to their phone.</p>
     </div>
+    </section>
+  </div>
+
+  <!-- ======== Driver invite accept (?invite=...) ======== -->
+  <div id="invite-view" hidden>
+    <section class="inv-card" id="inv-card" aria-labelledby="inv-title">
+      <span class="inv-kicker" id="inv-kicker">Driver invite</span>
+      <h2 id="inv-title">You're invited to ClockMyLoad</h2>
+      <p class="inv-lede" id="inv-lede"></p>
+      <div class="inv-facts" id="inv-facts"></div>
+
+      <div id="inv-accept-block">
+        <div class="inv-actions">
+          <button type="button" class="ws-btn primary" id="inv-accept">Accept &amp; Link My Phone</button>
+          <a class="ws-btn" id="inv-decline" href="/">Not now</a>
+        </div>
+        <p class="inv-lede" style="font-size:15px">Tapping accept links this phone to your carrier on this device and asks for location and notification permission, so dock arrival can be detected and alerts can show on this phone.</p>
+      </div>
+
+      <div id="inv-dock" hidden>
+        <div class="inv-status" id="inv-status"></div>
+        <div class="inv-perms" id="inv-perms" aria-live="polite"></div>
+
+        <h3 class="inv-h">Driver Dock View</h3>
+        <p class="inv-lede" style="font-size:16px">Check your GPS at the dock. When you're inside the dock area, start the arrival clock.</p>
+        <div class="inv-actions">
+          <button type="button" class="ws-btn primary" id="inv-gps-check">Check Dock GPS / Start Arrival Clock</button>
+          <button type="button" class="ws-btn" id="inv-clock-reset" hidden>Reset arrival clock</button>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <label for="inv-radius">Dock geofence radius</label>
+          <select id="inv-radius"><option value="150">150 m (about 500 ft)</option><option value="300" selected>300 m (about 1,000 ft)</option><option value="500">500 m (about 1,600 ft)</option></select>
+        </div>
+        <p class="inv-gps" id="inv-gps-out" aria-live="polite">GPS not checked yet.</p>
+        <div class="inv-clock" id="inv-clock" hidden>00:00:00</div>
+
+        <h3 class="inv-h">Arrival alert recipients</h3>
+        <ul class="inv-recip" id="inv-recip"></ul>
+
+        <div class="inv-actions">
+          <button type="button" class="ws-btn" id="inv-test-alert">Send test alert on this phone</button>
+          <a class="ws-btn" href="/" id="inv-home">Open ClockMyLoad home</a>
+        </div>
+      </div>
+
+      <p class="honest" id="inv-honest">Heads-up: until Supabase + Twilio are connected, accepting this invite is saved on <strong>this phone only</strong> and does not sync back to the carrier's dashboard. Once they're connected, accepting the link will automatically sync back to the carrier's dashboard and GPS dock arrivals will fire automatic SMS arrival alerts to both the shipper and the company owner.</p>
     </section>
   </div>
 
@@ -748,6 +837,8 @@
         <div class="f"><label for="ld-dead">Deadhead miles</label><input id="ld-dead" type="number" inputmode="numeric" min="0" step="1" /></div>
         <div class="f"><label for="ld-mpg">Truck MPG</label><input id="ld-mpg" type="number" inputmode="decimal" min="0" step="0.1" /></div>
         <div class="f"><label for="ld-diesel">Diesel $/gal</label><input id="ld-diesel" type="number" inputmode="decimal" min="0" step="0.01" /></div>
+        <div class="f"><label for="ld-shipper-contact">Shipper contact (optional)</label><input id="ld-shipper-contact" type="text" maxlength="80" placeholder="Name at the dock" /></div>
+        <div class="f"><label for="ld-shipper-phone">Shipper phone (optional)</label><input id="ld-shipper-phone" type="tel" inputmode="tel" maxlength="24" placeholder="(555) 555-5555" /><span class="hint">Arrival alert recipient along with the company owner.</span></div>
         <div class="f"><label for="ld-gate">Gate code (optional)</label><input id="ld-gate" type="text" maxlength="40" /></div>
         <div class="f"><label for="ld-bol">BOL number (optional)</label><input id="ld-bol" type="text" maxlength="40" /></div>
         <div class="f"><label for="ld-bolfile">BOL photo / PDF (optional)</label><input id="ld-bolfile" type="file" accept="image/*,application/pdf" capture="environment" /><span class="hint" id="ld-bolfile-hint">Saved with the load in this browser.</span></div>
@@ -820,6 +911,7 @@
     d.loads = Array.isArray(d.loads) ? d.loads : [];
     d.drivers = Array.isArray(d.drivers) ? d.drivers : [];
     data = d;
+    ensureInviteFields();
   }
   function saveData(){
     if (!lsSet(dataKey(session), data)) alert("Couldn't save — this browser's storage is full or blocked. Try removing a BOL photo.");
@@ -1023,6 +1115,8 @@
     ["pay","loaded","dead","mpg","diesel"].forEach(function(k){
       $("ld-" + k).value = load && load[k] ? load[k] : "";
     });
+    $("ld-shipper-contact").value = load ? load.shipperContact || "" : "";
+    $("ld-shipper-phone").value = load ? load.shipperPhone || "" : "";
     $("ld-gate").value = load ? load.gate || "" : "";
     $("ld-bol").value = load ? load.bol || "" : "";
     $("ld-notes").value = load ? load.notes || "" : "";
@@ -1061,6 +1155,8 @@
     load.origin = $("ld-origin").value.trim();
     load.dest = $("ld-dest").value.trim();
     ["pay","loaded","dead","mpg","diesel"].forEach(function(k){ load[k] = num($("ld-" + k).value); });
+    load.shipperContact = $("ld-shipper-contact").value.trim();
+    load.shipperPhone = $("ld-shipper-phone").value.trim();
     load.gate = $("ld-gate").value.trim();
     load.bol = $("ld-bol").value.trim();
     load.notes = $("ld-notes").value.trim();
@@ -1164,6 +1260,7 @@
       if (l.gate) chips.appendChild(el("span", "chip", "Gate " + l.gate));
       var drv = l.driverId && findDriver(l.driverId);
       if (drv && isCarrier()) chips.appendChild(el("span", "chip", "Driver: " + drv.name));
+      if (l.shipperContact || l.shipperPhone) chips.appendChild(el("span", "chip", "Shipper: " + [l.shipperContact, l.shipperPhone].filter(Boolean).join(" · ")));
       main.appendChild(chips);
       if (l.notes) main.appendChild(el("div", "meta", l.notes));
       card.appendChild(main);
@@ -1210,6 +1307,7 @@
       });
       right.appendChild(rm);
       row.appendChild(right);
+      decorateDriverRow(row, d);
       list.appendChild(row);
     });
     $("drv-empty").hidden = data.drivers.length > 0;
@@ -1221,7 +1319,7 @@
     if (!name) { $("drv-msg").textContent = "Enter the driver's name."; return; }
     if (digits.length < 10) { $("drv-msg").textContent = "Enter a valid cell phone number."; return; }
     $("drv-msg").textContent = "";
-    data.drivers.push({ id: uid(), name: name, phone: phone, alerts: $("drv-alerts").checked });
+    data.drivers.push({ id: uid(), name: name, phone: phone, alerts: $("drv-alerts").checked, inviteCode: newInviteCode(), inviteStatus: "pending" });
     saveData();
     $("drv-form").reset(); $("drv-alerts").checked = true;
     renderDrivers(); renderLoads();
@@ -1479,6 +1577,316 @@
     calc();
     $("r-det").textContent = l.detOwed ? money(num(l.detOwed)) : "—";
   });
+
+  /* ---------- Driver invites (Send Invite Text / accept link) ---------- */
+  var INVITE_BASE = "https://clockmyload.com/";
+  var K_DRIVER_LINKS = "cml_driver_links_v1";
+
+  function newInviteCode(){
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out = "", arr = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(arr);
+    else for (var j = 0; j < 8; j++) arr[j] = Math.floor(Math.random() * 256);
+    for (var i = 0; i < 8; i++) out += chars.charAt(arr[i] % chars.length);
+    return out;
+  }
+  function ensureInviteFields(){
+    var changed = false;
+    data.drivers.forEach(function(d){
+      if (!d.inviteCode) { d.inviteCode = newInviteCode(); changed = true; }
+      if (d.inviteStatus !== "accepted") { if (d.inviteStatus !== "pending") { d.inviteStatus = "pending"; changed = true; } }
+    });
+    if (changed && session) lsSet(dataKey(session), data);
+  }
+  function carrierName(){
+    var a = currentAccount();
+    return a ? (a.company || a.name || "your carrier") : "your carrier";
+  }
+  function b64urlEncode(str){
+    var bytes = new TextEncoder().encode(str), bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlDecode(s){
+    s = String(s).replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function invitePayload(d){
+    return b64urlEncode(JSON.stringify({ v: 1, c: carrierName(), n: d.name || "", p: d.phone || "", k: d.inviteCode }));
+  }
+  function inviteUrl(d){ return INVITE_BASE + "?invite=" + invitePayload(d); }
+  function cleanPhone(p){
+    p = String(p || "").trim();
+    var plus = p.charAt(0) === "+";
+    var digits = p.replace(/\D/g, "");
+    if (!plus && digits.length === 10) digits = "1" + digits; // US numbers
+    return (plus || digits.length === 11 ? "+" : "") + digits;
+  }
+  function inviteMessage(d){
+    return "You've been invited to link your phone to " + carrierName() + " on ClockMyLoad for load & dock clock alerts. Tap to accept: " + inviteUrl(d);
+  }
+  function smsHref(d){
+    return "sms:" + cleanPhone(d.phone) + "?&body=" + encodeURIComponent(inviteMessage(d)).replace(/'/g, "%27");
+  }
+  function copyText(text, done){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(fallbackCopy(text)); });
+    } else done(fallbackCopy(text));
+  }
+  function fallbackCopy(text){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function decorateDriverRow(row, d){
+    var left = row.firstChild;
+    var top = el("div", "d-top");
+    while (left.firstChild) top.appendChild(left.firstChild);
+    var accepted = d.inviteStatus === "accepted";
+    top.appendChild(el("span", "drv-pill " + (accepted ? "accepted" : "pending"), accepted ? "Accepted" : "Invite pending"));
+    left.appendChild(top);
+
+    var actions = el("div", "drv-actions");
+    var sms = el("a", "ws-btn small invite", "Send Invite Text");
+    sms.href = smsHref(d);
+    sms.setAttribute("aria-label", "Send invite text to " + d.name);
+    sms.addEventListener("click", function(){
+      if (!d.inviteSentAt) { d.inviteSentAt = new Date().toISOString(); saveData(); }
+    });
+    actions.appendChild(sms);
+
+    var copy = el("button", "ws-btn small", "Copy Link"); copy.type = "button";
+    var flash = el("span", "drv-flash");
+    copy.addEventListener("click", function(){
+      copyText(inviteUrl(d), function(ok){
+        flash.textContent = ok ? "Copied!" : "Couldn't copy — long-press the link below.";
+        note.hidden = ok;
+        setTimeout(function(){ flash.textContent = ""; }, 2200);
+      });
+    });
+    actions.appendChild(copy);
+
+    var mark = el("button", "ws-btn small linkish", accepted ? "Mark pending" : "Mark accepted"); mark.type = "button";
+    mark.addEventListener("click", function(){
+      d.inviteStatus = accepted ? "pending" : "accepted";
+      d.inviteAcceptedAt = accepted ? null : new Date().toISOString();
+      saveData(); renderDrivers();
+    });
+    actions.appendChild(mark);
+    actions.appendChild(flash);
+    left.appendChild(actions);
+
+    var note = el("div", "drv-note");
+    var a = el("a", null, inviteUrl(d)); a.href = inviteUrl(d);
+    note.appendChild(document.createTextNode("Invite link: ")); note.appendChild(a);
+    note.hidden = true;
+    left.appendChild(note);
+  }
+
+  /* ---------- Driver invite accept screen + Driver Dock View ---------- */
+  function getInviteParam(){
+    try { return new URLSearchParams(location.search).get("invite"); } catch (e) { return null; }
+  }
+  function parseInvite(raw){
+    try {
+      var o = JSON.parse(b64urlDecode(raw));
+      if (!o || typeof o !== "object" || !o.k) return null;
+      return { carrier: String(o.c || "your carrier").slice(0, 80), name: String(o.n || "Driver").slice(0, 60), phone: String(o.p || "").slice(0, 24), code: String(o.k).slice(0, 24) };
+    } catch (e) { return null; }
+  }
+  function getDriverLinks(){ var v = lsGet(K_DRIVER_LINKS, []); return Array.isArray(v) ? v : []; }
+  function findDriverLink(code){ var l = getDriverLinks(); for (var i = 0; i < l.length; i++) if (l[i].code === code) return l[i]; return null; }
+
+  var invCurrent = null, invDockLat = null, invDockLng = null, invArrival = null, invTimer = null, invWatchId = null;
+
+  function invFact(k, v){
+    var f = el("div", "inv-fact");
+    f.appendChild(el("span", null, k)); f.appendChild(el("strong", null, v));
+    return f;
+  }
+  function permLine(text, cls){ return el("div", "inv-perm" + (cls ? " " + cls : ""), text); }
+
+  function showInviteView(){
+    var raw = getInviteParam();
+    if (raw === null) return false;
+    $("public-view").hidden = true;
+    $("app-view").hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll(".pub-only"), function(x){ x.hidden = true; });
+    $("invite-view").hidden = false;
+    var inv = parseInvite(raw);
+    var facts = $("inv-facts"); facts.innerHTML = "";
+    if (!inv) {
+      $("inv-card").classList.add("inv-error");
+      $("inv-title").textContent = "This invite link isn't valid";
+      $("inv-lede").textContent = "The invite link looks incomplete or damaged. Ask your carrier to send you a new invite text from ClockMyLoad.";
+      $("inv-accept-block").hidden = true;
+      $("inv-dock").hidden = true;
+      return true;
+    }
+    invCurrent = inv;
+    $("inv-lede").innerHTML = "";
+    $("inv-lede").appendChild(document.createTextNode("Hi " ));
+    $("inv-lede").appendChild(el("strong", null, inv.name));
+    $("inv-lede").appendChild(document.createTextNode(" — "));
+    $("inv-lede").appendChild(el("strong", null, inv.carrier));
+    $("inv-lede").appendChild(document.createTextNode(" invited you to link your phone to their ClockMyLoad account for load and dock clock alerts."));
+    facts.appendChild(invFact("Invited by", inv.carrier));
+    facts.appendChild(invFact("Driver", inv.name));
+    if (inv.phone) facts.appendChild(invFact("Driver phone", inv.phone));
+    facts.appendChild(invFact("Invite code", inv.code));
+    var link = findDriverLink(inv.code);
+    if (link) showDriverDock(link); else { $("inv-accept-block").hidden = false; $("inv-dock").hidden = true; }
+    return true;
+  }
+
+  function showDriverDock(link){
+    $("inv-accept-block").hidden = true;
+    $("inv-dock").hidden = false;
+    $("inv-kicker").textContent = "Linked driver";
+    $("inv-title").textContent = "Driver Dock View";
+    var when = link.acceptedAt ? new Date(link.acceptedAt) : null;
+    $("inv-status").textContent = "Linked to " + link.carrier + " as " + link.name + (when ? " · accepted " + fmtStamp(when) : "") + " (saved on this phone).";
+    renderInvPerms(link);
+    renderInvRecipients(link);
+    if (typeof link.dockLat === "number") { invDockLat = link.dockLat; invDockLng = link.dockLng; }
+    if (link.arrivalAt) startInvClock(new Date(link.arrivalAt), link);
+  }
+
+  function renderInvPerms(link){
+    var box = $("inv-perms"); box.innerHTML = "";
+    var g = link.geoPermission || "unknown";
+    box.appendChild(permLine("Location (GPS): " + (g === "granted" ? "allowed" : g === "denied" ? "blocked — allow location for clockmyload.com in your browser settings" : "not decided yet — you'll be asked when you check dock GPS"), g === "granted" ? "ok" : g === "denied" ? "bad" : ""));
+    var n = alertsState();
+    box.appendChild(permLine("Notifications: " + (n === "granted" ? "allowed on this phone" : n === "denied" ? "blocked in your browser settings" : n === "unsupported" ? "not supported by this browser" : "not decided yet"), n === "granted" ? "ok" : n === "denied" ? "bad" : ""));
+  }
+
+  function renderInvRecipients(link){
+    var ul = $("inv-recip"); ul.innerHTML = "";
+    ul.appendChild(el("li", null, "Company owner: " + link.carrier));
+    ul.appendChild(el("li", null, "Shipper: the shipper phone / contact saved on the load"));
+    ul.appendChild(el("li", null, "Automatic SMS to both starts once Supabase + Twilio are connected."));
+  }
+
+  function saveDriverLink(link){
+    var list = getDriverLinks().filter(function(x){ return x.code !== link.code; });
+    list.push(link);
+    lsSet(K_DRIVER_LINKS, list);
+  }
+
+  $("inv-accept").addEventListener("click", function(){
+    if (!invCurrent) return;
+    var link = { code: invCurrent.code, carrier: invCurrent.carrier, name: invCurrent.name, phone: invCurrent.phone, acceptedAt: new Date().toISOString(), status: "accepted", geoPermission: "unknown" };
+    // Ask for notifications (must be inside the tap for iPhone).
+    if ("Notification" in window && Notification.permission === "default") {
+      try { var p = Notification.requestPermission(function(){ renderInvPerms(link); }); if (p && p.then) p.then(function(){ renderInvPerms(link); }); } catch (e) {}
+    }
+    // Ask for GPS location.
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function(){ link.geoPermission = "granted"; saveDriverLink(link); renderInvPerms(link); },
+        function(err){ link.geoPermission = err && err.code === 1 ? "denied" : "unavailable"; saveDriverLink(link); renderInvPerms(link); },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    } else link.geoPermission = "unsupported";
+    saveDriverLink(link);
+    showDriverDock(link);
+    window.scrollTo(0, 0);
+  });
+
+  function haversine(lat1, lng1, lat2, lng2){
+    var R = 6371000, toRad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * toRad, dLng = (lng2 - lng1) * toRad;
+    var a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng/2) * Math.sin(dLng/2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function renderInvClock(){
+    if (!invArrival) return;
+    $("inv-clock").textContent = fmtClock(Date.now() - invArrival.getTime());
+  }
+  function startInvClock(at, link){
+    invArrival = at;
+    $("inv-clock").hidden = false;
+    $("inv-clock-reset").hidden = false;
+    renderInvClock();
+    if (invTimer) clearInterval(invTimer);
+    invTimer = setInterval(renderInvClock, 1000);
+  }
+  function onArrived(link, how){
+    if (invArrival) return;
+    var at = new Date();
+    link.arrivalAt = at.toISOString(); saveDriverLink(link);
+    startInvClock(at, link);
+    $("inv-gps-out").textContent += " · Arrival clock started " + fmtStamp(at) + " (" + how + ").";
+    if (alertsState() === "granted") { try { new Notification("Arrived at dock", { body: "Arrival clock started. Alert recipients: " + link.carrier + " and the shipper.", tag: "cml-arrival" }); } catch (e) {} }
+  }
+
+  function startInvWatch(){
+    if (invWatchId !== null || !navigator.geolocation || !navigator.geolocation.watchPosition) return;
+    invWatchId = navigator.geolocation.watchPosition(function(p){
+      var lk = invCurrent && findDriverLink(invCurrent.code);
+      if (!lk || invArrival || invDockLat === null) return;
+      var radius = parseInt($("inv-radius").value, 10) || 300;
+      var dist = haversine(invDockLat, invDockLng, p.coords.latitude, p.coords.longitude);
+      if (lk.leftDock && dist <= radius) onArrived(lk, "GPS geofence");
+      else if (dist > radius) { lk.leftDock = true; saveDriverLink(lk); }
+    }, function(){}, { enableHighAccuracy: true, maximumAge: 5000 });
+  }
+  $("inv-gps-check").addEventListener("click", function(){
+    var link = invCurrent && findDriverLink(invCurrent.code);
+    if (!link) return;
+    var out = $("inv-gps-out");
+    if (!navigator.geolocation) { out.textContent = "This browser doesn't support GPS location."; return; }
+    out.textContent = "Checking GPS…";
+    // Chrome can stall a new getCurrentPosition while a watch is running, so pause the watch during a manual check.
+    if (invWatchId !== null) { navigator.geolocation.clearWatch(invWatchId); invWatchId = null; }
+    navigator.geolocation.getCurrentPosition(function(pos){
+      link = findDriverLink(invCurrent.code) || link;
+      link.geoPermission = "granted"; saveDriverLink(link); renderInvPerms(link);
+      var lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 0);
+      var radius = parseInt($("inv-radius").value, 10) || 300;
+      var base = "GPS: " + lat.toFixed(5) + ", " + lng.toFixed(5) + " (±" + acc + " m)";
+      if (invDockLat === null) {
+        invDockLat = lat; invDockLng = lng;
+        link.dockLat = lat; link.dockLng = lng;
+      }
+      var d = haversine(invDockLat, invDockLng, lat, lng);
+      if (invArrival) { out.textContent = base + " · " + Math.round(d) + " m from the dock point. Arrival clock is running."; startInvWatch(); return; }
+      if (d <= radius) {
+        out.textContent = base + " · " + Math.round(d) + " m from the dock point (inside the " + radius + " m geofence).";
+        onArrived(link, "manual check");
+      } else {
+        out.textContent = base + " · " + Math.round(d) + " m from the dock point — outside the " + radius + " m geofence. Clock not started.";
+      }
+      saveDriverLink(link);
+      startInvWatch();
+    }, function(err){
+      link.geoPermission = err && err.code === 1 ? "denied" : "unavailable"; saveDriverLink(link); renderInvPerms(link);
+      out.textContent = err && err.code === 1 ? "Location permission was denied. Allow location for clockmyload.com in your browser settings, then try again." : "Couldn't get a GPS fix. Move where the phone has a clear signal and try again.";
+      startInvWatch();
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+  $("inv-clock-reset").addEventListener("click", function(){
+    var link = invCurrent && findDriverLink(invCurrent.code);
+    invArrival = null; if (invTimer) clearInterval(invTimer); invTimer = null;
+    if (link) { link.arrivalAt = null; link.leftDock = false; saveDriverLink(link); }
+    $("inv-clock").hidden = true; $("inv-clock-reset").hidden = true;
+    $("inv-gps-out").textContent = "Arrival clock reset.";
+  });
+  $("inv-test-alert").addEventListener("click", function(){
+    if (!("Notification" in window)) { alert("This browser doesn't support notifications."); return; }
+    if (Notification.permission !== "granted") {
+      try { var p = Notification.requestPermission(function(){ var l = invCurrent && findDriverLink(invCurrent.code); if (l) renderInvPerms(l); }); if (p && p.then) p.then(function(){ var l = invCurrent && findDriverLink(invCurrent.code); if (l) renderInvPerms(l); }); } catch (e) {}
+      return;
+    }
+    try { new Notification("ClockMyLoad driver alert", { body: "Alerts are working on this phone.", tag: "cml-driver-test" }); } catch (e) {}
+  });
+
   function renderWorkspace(){ renderCalendar(); renderLoads(); renderDrivers(); renderBols(); refreshProfitLoads(); refreshClockLoads(); }
   function refreshAll(){
     var a = currentAccount();
@@ -1496,6 +1904,7 @@
     }
   }
   refreshAll();
+  showInviteView();
 })();
 
 /* ---- Install app (PWA) ---- */
