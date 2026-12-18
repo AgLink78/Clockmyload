@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="ClockMyLoad — booking calendar, detention clock, BOL capture, and profit per load for owner-operators and small carriers." />
+<link rel="icon" href="data:," />
+<title>ClockMyLoad — Every minute at the dock, on the clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#f4f4f1; --surface:#ffffff; --surface2:#ececea;
+    --ink:#17191c; --muted:#5b6068; --line:#d9dad5;
+    --asphalt:#14171b; --asphalt2:#1e232a; --panel-ink:#f2f3f0; --panel-muted:#a7adb6;
+    --amber:#f59e0b; --amber-ink:#7c4a03; --amber-soft:#fdf0d7;
+    --green:#1d9e6c; --red:#d64545;
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101317; --surface:#181d23; --surface2:#1f262e;
+      --ink:#f0f1ee; --muted:#a7adb6; --line:#2b333d;
+      --amber-soft:#2e2410; --amber-ink:#fbbf24;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Barlow",system-ui,-apple-system,sans-serif;
+    font-size:17px; line-height:1.55;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  h1,h2,h3{font-family:"Barlow Condensed","Barlow",sans-serif; line-height:1.05; margin:0; letter-spacing:.01em}
+  p{margin:0}
+  a{color:inherit}
+  button,input,select{font:inherit}
+  button{min-height:44px; cursor:pointer}
+  .wrap{max-width:1120px; margin:0 auto; padding:0 20px}
+
+  /* Owner utility strip — removed from the downloaded file */
+  #owner-bar{
+    background:var(--asphalt); color:var(--panel-ink);
+    display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:center;
+    padding:10px 16px; font-size:14.5px; text-align:center;
+  }
+  #owner-bar strong{color:var(--amber)}
+  #download-btn{
+    background:var(--amber); color:#1a1206; border:0; border-radius:999px;
+    font-weight:700; padding:8px 18px; min-height:40px;
+  }
+  #download-btn:active{transform:translateY(1px)}
+
+  /* Nav */
+  nav{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 0}
+  .brand{display:flex; align-items:center; gap:10px; font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:28px; letter-spacing:.02em; text-decoration:none}
+  .brand .mark{
+    width:38px; height:38px; border-radius:10px; background:var(--asphalt); color:var(--amber);
+    display:grid; place-items:center; flex:none;
+  }
+  .brand em{font-style:normal; color:var(--amber)}
+  .nav-links{display:flex; gap:6px; align-items:center}
+  .nav-links a{text-decoration:none; font-weight:600; padding:10px 12px; border-radius:999px; min-height:44px; display:inline-flex; align-items:center}
+  .nav-links a:hover{background:var(--surface2)}
+  .nav-cta{background:var(--ink); color:var(--bg) !important; white-space:nowrap}
+  @media (max-width:640px){
+    .nav-links a:not(.nav-cta){display:none}
+    .brand{font-size:24px}
+    .brand .mark{width:34px; height:34px}
+    .nav-links a{padding:10px 16px}
+  }
+
+  /* Hero */
+  .hero{padding:34px 0 10px; display:grid; grid-template-columns:1.05fr .95fr; gap:36px; align-items:center}
+  @media (max-width:880px){ .hero{grid-template-columns:1fr; padding-top:14px} }
+  .hero h1{font-size:clamp(46px,7.2vw,76px); font-weight:700; text-transform:uppercase}
+  .hero h1 .hl{color:var(--amber); }
+  .hero .sub{margin-top:16px; font-size:19px; color:var(--muted); max-width:34em}
+  .hero-ctas{display:flex; flex-wrap:wrap; gap:12px; margin-top:26px}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    min-height:50px; padding:12px 24px; border-radius:999px; font-weight:700;
+    text-decoration:none; border:2px solid var(--ink);
+  }
+  .btn-primary{background:var(--amber); border-color:var(--amber); color:#1a1206}
+  .btn-ghost{background:transparent; color:var(--ink)}
+  .hero-points{list-style:none; margin:26px 0 0; padding:0; display:grid; gap:8px; font-weight:600}
+  .hero-points li{display:flex; gap:10px; align-items:baseline}
+  .hero-points li::before{content:"▸"; color:var(--amber); font-weight:700}
+
+  /* Detention console (always dark, like a dash display) */
+  .console{
+    background:var(--asphalt); color:var(--panel-ink); border-radius:22px;
+    padding:24px; box-shadow:0 24px 50px rgba(10,12,15,.28);
+    border:1px solid #2b333d;
+  }
+  .console-head{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap}
+  .console-head .label{font-family:"Barlow Condensed",sans-serif; font-size:20px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--panel-muted)}
+  .pill{
+    display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:700;
+    padding:5px 12px; border-radius:999px; background:#232a33; color:var(--panel-muted);
+  }
+  .pill .dot{width:9px; height:9px; border-radius:50%; background:#6b7280}
+  .pill.free{color:#7ee2b8} .pill.free .dot{background:var(--green)}
+  .pill.billing{color:#ffb4b4} .pill.billing .dot{background:var(--red); animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){ .pill.billing .dot{animation:none} html{scroll-behavior:auto} }
+  .clock{
+    font-family:"IBM Plex Mono",ui-monospace,monospace; font-weight:600;
+    font-size:clamp(52px,9vw,72px); letter-spacing:.02em; margin:14px 0 2px; font-variant-numeric:tabular-nums;
+  }
+  .clock-sub{color:var(--panel-muted); font-size:15px}
+  .owed-row{display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:18px; padding-top:18px; border-top:1px solid #2b333d}
+  .owed-label{color:var(--panel-muted); font-size:14px; font-weight:600; text-transform:uppercase; letter-spacing:.06em}
+  .owed{font-family:"IBM Plex Mono",monospace; font-size:40px; font-weight:600; color:var(--amber); font-variant-numeric:tabular-nums; line-height:1.1}
+  .freebar{height:8px; border-radius:99px; background:#232a33; margin-top:16px; overflow:hidden}
+  .freebar > div{height:100%; width:0%; background:var(--green); border-radius:99px; transition:width .3s linear}
+  .freebar > div.over{background:var(--red)}
+  .console-grid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-top:20px}
+  @media (max-width:520px){ .console-grid{grid-template-columns:1fr 1fr} }
+  .field label{display:block; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--panel-muted); margin-bottom:6px}
+  .field select,.field input{
+    width:100%; min-height:46px; border-radius:10px; border:1px solid #39424e;
+    background:var(--asphalt2); color:var(--panel-ink); padding:8px 10px; font-weight:600;
+  }
+  .console-btns{display:flex; gap:10px; margin-top:20px; flex-wrap:wrap}
+  .console-btns button{border-radius:999px; font-weight:700; padding:10px 22px; border:2px solid transparent}
+  #clock-toggle{background:var(--amber); color:#1a1206; flex:1; min-width:150px}
+  #clock-reset{background:transparent; color:var(--panel-ink); border-color:#39424e}
+  .speed{display:flex; align-items:center; gap:8px; color:var(--panel-muted); font-size:14.5px; font-weight:600}
+  .speed button{background:#232a33; color:var(--panel-muted); border:1px solid #39424e; border-radius:999px; padding:6px 14px; min-height:40px; font-weight:700}
+  .speed button[aria-pressed="true"]{background:var(--amber); color:#1a1206; border-color:var(--amber)}
+  .alert{
+    display:none; margin-top:16px; background:#3a1d1d; border:1px solid #7a3535; color:#ffd7d7;
+    border-radius:12px; padding:12px 14px; font-weight:600; font-size:15px;
+  }
+  .alert.show{display:block}
+
+  /* Sections */
+  section{padding:56px 0 8px}
+  .section-head{max-width:44em}
+  .section-head h2{font-size:clamp(34px,5vw,48px); font-weight:700; text-transform:uppercase}
+  .section-head p{color:var(--muted); margin-top:10px; font-size:18px}
+
+  .steps{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:30px}
+  @media (max-width:820px){ .steps{grid-template-columns:1fr} }
+  .step{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:24px}
+  .step .num{
+    font-family:"Barlow Condensed",sans-serif; font-size:22px; font-weight:700;
+    width:42px; height:42px; border-radius:50%; display:grid; place-items:center;
+    background:var(--amber-soft); color:var(--amber-ink); margin-bottom:14px;
+  }
+  .step h3{font-size:26px; font-weight:600; text-transform:uppercase}
+  .step p{color:var(--muted); margin-top:8px}
+
+  .features{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:30px}
+  @media (max-width:900px){ .features{grid-template-columns:1fr 1fr} }
+  @media (max-width:580px){ .features{grid-template-columns:1fr} }
+  .feature{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:22px}
+  .feature .icon{color:var(--amber); margin-bottom:12px}
+  .feature h3{font-size:24px; font-weight:600; text-transform:uppercase}
+  .feature p{color:var(--muted); margin-top:6px; font-size:16px}
+
+  /* Week strip mock */
+  .week{
+    margin-top:30px; background:var(--surface); border:1px solid var(--line);
+    border-radius:var(--radius); padding:20px; overflow:hidden;
+  }
+  .week-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px}
+  @media (max-width:700px){ .week-grid{grid-template-columns:repeat(2,1fr)} }
+  .day{background:var(--surface2); border-radius:12px; padding:12px; min-height:118px}
+  .day .dow{font-family:"Barlow Condensed",sans-serif; font-weight:700; text-transform:uppercase; letter-spacing:.05em; font-size:17px}
+  .slot{margin-top:8px; font-size:13.5px; font-weight:600; border-radius:8px; padding:6px 8px; line-height:1.35}
+  .slot.am{background:var(--amber-soft); color:var(--amber-ink)}
+  .slot.pm{background:var(--asphalt); color:var(--panel-ink)}
+  .slot.open{border:1.5px dashed var(--line); color:var(--muted); background:transparent}
+  .week-note{color:var(--muted); font-size:15px; margin-top:14px}
+
+  /* Profit calculator */
+  .calc{
+    margin-top:30px; background:var(--asphalt); color:var(--panel-ink);
+    border-radius:22px; padding:28px; display:grid; grid-template-columns:1.1fr .9fr; gap:32px;
+    border:1px solid #2b333d;
+  }
+  @media (max-width:820px){ .calc{grid-template-columns:1fr} }
+  .calc h3{font-size:30px; font-weight:600; text-transform:uppercase}
+  .calc .lede{color:var(--panel-muted); margin-top:8px}
+  .calc-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:22px}
+  .calc .field label{color:var(--panel-muted)}
+  .calc-results{display:grid; gap:0; align-content:start}
+  .result-row{display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:14px 0; border-bottom:1px solid #2b333d}
+  .result-row:last-child{border-bottom:0}
+  .result-row .k{color:var(--panel-muted); font-weight:600}
+  .result-row .v{font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:22px; font-variant-numeric:tabular-nums}
+  .result-row.big .v{font-size:34px; color:var(--amber)}
+
+  .audience{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:30px}
+  @media (max-width:700px){ .audience{grid-template-columns:1fr} }
+  .aud{border-radius:var(--radius); padding:26px; background:var(--surface); border:1px solid var(--line)}
+  .aud h3{font-size:27px; font-weight:600; text-transform:uppercase}
+  .aud ul{margin:12px 0 0; padding-left:20px; color:var(--muted); display:grid; gap:6px}
+
+  .cta-band{
+    margin:64px 0 0; background:var(--amber); color:#1a1206; border-radius:22px;
+    padding:40px 28px; text-align:center;
+  }
+  .cta-band h2{font-size:clamp(36px,6vw,54px); font-weight:700; text-transform:uppercase}
+  .cta-band p{margin:12px auto 0; max-width:36em; font-size:18px; font-weight:500}
+  .cta-band .btn{margin-top:24px; background:var(--asphalt); color:var(--panel-ink); border-color:var(--asphalt)}
+
+  footer{padding:44px 0 40px; color:var(--muted); font-size:15px}
+  .foot{display:flex; flex-wrap:wrap; gap:10px 28px; justify-content:space-between; border-top:1px solid var(--line); padding-top:24px}
+</style>
+</head>
+<body>
+
+<div id="owner-bar">
+  <span><strong>Your file is ready, Joshua.</strong> Download it, then upload it as <b>index.html</b> in Porkbun Domain Management for clockmyload.com. This strip won't be in the downloaded file.</span>
+  <button id="download-btn" type="button">Download index.html</button>
+</div>
+
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#top" aria-label="ClockMyLoad home">
+      <span class="mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 2M9 2.5h6"/></svg>
+      </span>
+      <span>Clock<em>My</em>Load</span>
+    </a>
+    <div class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#profit">Profit</a>
+      <a class="nav-cta" href="#demo">Try the clock</a>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div>
+      <h1>Every minute at the dock, <span class="hl">on the clock.</span></h1>
+      <p class="sub">ClockMyLoad is the booking calendar, detention timer, and profit tracker built for owner-operators and small carriers — the ones who can't afford to sit at a dock for free.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#demo">Start the detention clock</a>
+        <a class="btn btn-ghost" href="#how">See how it works</a>
+      </div>
+      <ul class="hero-points">
+        <li>Arrival and departure stamped automatically</li>
+        <li>Detention alerts the second free time runs out</li>
+        <li>Know your profit on every load, before you roll</li>
+      </ul>
+    </div>
+
+    <div class="console" id="demo" aria-label="Detention clock demo">
+      <div class="console-head">
+        <span class="label" id="console-title">Delivery · Dock clock</span>
+        <span class="pill" id="status-pill"><span class="dot"></span><span id="status-text">Not started</span></span>
+      </div>
+      <div class="clock" id="elapsed">00:00:00</div>
+      <p class="clock-sub" id="clock-sub">Tap start when the truck hits the gate — or let the geofence start it for you.</p>
+      <div class="freebar" aria-hidden="true"><div id="free-fill"></div></div>
+      <div class="owed-row">
+        <div>
+          <div class="owed-label">Detention owed</div>
+          <div class="owed" id="owed">$0.00</div>
+        </div>
+        <div class="speed" role="group" aria-label="Demo speed">
+          <span>Demo</span>
+          <button type="button" id="speed-1" aria-pressed="true">1×</button>
+          <button type="button" id="speed-60" aria-pressed="false">60×</button>
+        </div>
+      </div>
+      <div class="alert" id="detention-alert" role="alert">Free time is up — detention is now billing. The customer gets the timestamp, not an argument.</div>
+      <div class="console-grid">
+        <div class="field">
+          <label for="stop-type">Stop type</label>
+          <select id="stop-type">
+            <option value="Delivery" selected>Delivery</option>
+            <option value="Pickup">Pickup</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="free-time">Free time</label>
+          <select id="free-time">
+            <option value="60">1 hour</option>
+            <option value="120" selected>2 hours</option>
+            <option value="180">3 hours</option>
+            <option value="240">4 hours</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="rate">Rate $/hr</label>
+          <input id="rate" type="number" inputmode="decimal" min="0" step="5" value="75" />
+        </div>
+      </div>
+      <div class="console-btns">
+        <button type="button" id="clock-toggle">Start clock</button>
+        <button type="button" id="clock-reset">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <section id="how">
+    <div class="section-head">
+      <h2>Book it. Clock it. Get paid for it.</h2>
+      <p>No more sitting three hours past your appointment with nothing to show for it. ClockMyLoad keeps the record while you keep the wheels turning.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <h3>Book the load</h3>
+        <p>Morning and afternoon slots on a simple week calendar. Customers send requests, you approve them — no double-booking, no phone tag.</p>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <h3>Clock the dock</h3>
+        <p>A geofence stamps arrival and departure at pickup and delivery automatically. When free time runs out, you get the alert — and so does the record.</p>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <h3>Prove it &amp; profit</h3>
+        <p>BOL, timestamps, and detention owed ride along with the load, next to your real profit after fuel and deadhead. Invoice with proof, not memory.</p>
+      </div>
+    </div>
+
+    <div class="week" aria-label="Example booking week">
+      <div class="week-grid">
+        <div class="day"><div class="dow">Sun</div><div class="slot open">AM open</div><div class="slot open">PM open</div></div>
+        <div class="day"><div class="dow">Mon</div><div class="slot am">AM · Pickup booked</div><div class="slot pm">PM · Delivery booked</div></div>
+        <div class="day"><div class="dow">Tue</div><div class="slot am">AM · Pickup booked</div><div class="slot open">PM open</div></div>
+        <div class="day"><div class="dow">Wed</div><div class="slot open">AM open</div><div class="slot pm">PM · Delivery booked</div></div>
+        <div class="day"><div class="dow">Thu</div><div class="slot am">AM · Pickup booked</div><div class="slot pm">PM · Pickup booked</div></div>
+        <div class="day"><div class="dow">Fri</div><div class="slot am">AM · Delivery booked</div><div class="slot open">PM open</div></div>
+        <div class="day"><div class="dow">Sat</div><div class="slot open">AM open</div><div class="slot open">PM open</div></div>
+      </div>
+      <p class="week-note">Your whole week at a glance — morning and afternoon, booked or open. Example shown.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="section-head">
+      <h2>Built for small carriers</h2>
+      <p>Everything a one-truck or few-truck operation actually uses. Nothing it doesn't.</p>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.8 2M9 2.5h6"/></svg></div>
+        <h3>Detention clock</h3>
+        <p>Free time, hourly rate, and a running total of what's owed — with an alert the moment detention starts billing.</p>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg></div>
+        <h3>Geofence stamps</h3>
+        <p>Arrival and departure at pickup and delivery are recorded automatically when the truck crosses the fence.</p>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+        <h3>Booking calendar</h3>
+        <p>Week and month views with morning/afternoon slots, customer requests, and one-tap approval.</p>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/></svg></div>
+        <h3>BOL on the load</h3>
+        <p>Bill of lading, gate codes, and saved customers stay attached to the load — not buried in a text thread.</p>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M6 16v-5M11 16V8M16 16v-8M21 16V5"/></svg></div>
+        <h3>Profit per load</h3>
+        <p>Zip-to-zip miles, deadhead, your MPG, and today's diesel price — see what a load really pays before you take it.</p>
+      </div>
+      <div class="feature">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg></div>
+        <h3>Driver view</h3>
+        <p>Your driver sees the stops, times, and codes — never the rate or your profit. Clean and simple.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="profit">
+    <div class="section-head">
+      <h2>What's that load really pay?</h2>
+      <p>Run the numbers the way ClockMyLoad does — all miles counted, deadhead included.</p>
+    </div>
+    <div class="calc">
+      <div>
+        <h3>Profit check</h3>
+        <p class="lede">Example numbers — change them to yours.</p>
+        <div class="calc-grid">
+          <div class="field"><label for="pay">Load pay $</label><input id="pay" type="number" inputmode="decimal" min="0" step="25" value="950" /></div>
+          <div class="field"><label for="loaded">Loaded miles</label><input id="loaded" type="number" inputmode="numeric" min="0" step="10" value="320" /></div>
+          <div class="field"><label for="deadhead">Deadhead miles</label><input id="deadhead" type="number" inputmode="numeric" min="0" step="10" value="60" /></div>
+          <div class="field"><label for="mpg">Truck MPG</label><input id="mpg" type="number" inputmode="decimal" min="1" step="0.1" value="7.4" /></div>
+          <div class="field"><label for="diesel">Diesel $/gal</label><input id="diesel" type="number" inputmode="decimal" min="0" step="0.01" value="4.08" /></div>
+        </div>
+      </div>
+      <div class="calc-results" aria-live="polite">
+        <div class="result-row"><span class="k">All miles</span><span class="v" id="r-miles">—</span></div>
+        <div class="result-row"><span class="k">Fuel cost</span><span class="v" id="r-fuel">—</span></div>
+        <div class="result-row"><span class="k">Pay per all miles</span><span class="v" id="r-permile">—</span></div>
+        <div class="result-row big"><span class="k">Left after fuel</span><span class="v" id="r-left">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>Who it's for</h2>
+    </div>
+    <div class="audience">
+      <div class="aud">
+        <h3>Owner-operators</h3>
+        <ul>
+          <li>Stop donating hours at the dock</li>
+          <li>One calendar for bookings and requests</li>
+          <li>Profit math before you say yes to a load</li>
+        </ul>
+      </div>
+      <div class="aud">
+        <h3>Small fleets</h3>
+        <ul>
+          <li>Driver view that hides rate and profit</li>
+          <li>Detention proof for every truck, every stop</li>
+          <li>Built to grow into multi-company dispatch</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-band">
+    <h2>Your time is money.<br />Start clocking it.</h2>
+    <p>ClockMyLoad is launching soon at clockmyload.com. Built by a working carrier who got tired of sitting at docks for free.</p>
+    <a class="btn" href="#demo">Try the detention clock</a>
+  </div>
+
+  <footer>
+    <div class="foot">
+      <span><strong>ClockMyLoad</strong> · clockmyload.com</span>
+      <span>Booking · Detention · BOL · Profit per load</span>
+      <span>© 2026 ClockMyLoad</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- Download this page as a clean index.html ---------- */
+  var dl = $("download-btn");
+  if (dl) {
+    dl.addEventListener("click", function(){
+      var clone = document.documentElement.cloneNode(true);
+      var bar = clone.querySelector("#owner-bar");
+      if (bar) bar.parentNode.removeChild(bar);
+      var html = "<!doctype html>\n" + clone.outerHTML;
+      var blob = new Blob([html], {type:"text/html"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "index.html";
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+      dl.textContent = "Downloaded — upload it to Porkbun";
+    });
+  }
+
+  /* ---------- Detention clock demo ---------- */
+  var baseMs = 0, startStamp = null, running = false, speed = 1, alerted = false;
+  function elapsedNow(){
+    return baseMs + (running && startStamp !== null ? (Date.now() - startStamp) * speed : 0);
+  }
+  var elapsedEl = $("elapsed"), owedEl = $("owed"), pill = $("status-pill"),
+      statusText = $("status-text"), sub = $("clock-sub"), fill = $("free-fill"),
+      toggle = $("clock-toggle"), alertBox = $("detention-alert");
+
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function fmtClock(ms){
+    var s = Math.floor(ms / 1000);
+    return pad(Math.floor(s/3600)) + ":" + pad(Math.floor(s%3600/60)) + ":" + pad(s%60);
+  }
+  function money(n){
+    return "$" + n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function render(){
+    var elapsedMs = elapsedNow();
+    var freeMs = parseInt($("free-time").value, 10) * 60000;
+    var rate = Math.max(0, parseFloat($("rate").value) || 0);
+    var overMs = Math.max(0, elapsedMs - freeMs);
+    elapsedEl.textContent = fmtClock(elapsedMs);
+    owedEl.textContent = money(overMs / 3600000 * rate);
+    var pct = freeMs > 0 ? Math.min(100, elapsedMs / freeMs * 100) : 100;
+    fill.style.width = pct + "%";
+    fill.className = overMs > 0 ? "over" : "";
+    if (elapsedMs === 0 && !running) {
+      pill.className = "pill"; statusText.textContent = "Not started";
+      sub.textContent = "Tap start when the truck hits the gate — or let the geofence start it for you.";
+    } else if (overMs > 0) {
+      pill.className = "pill billing"; statusText.textContent = "Detention billing";
+      sub.textContent = fmtClock(overMs) + " past free time at " + money(rate) + "/hr.";
+      if (!alerted) { alerted = true; alertBox.classList.add("show"); }
+    } else {
+      pill.className = "pill free"; statusText.textContent = "In free time";
+      sub.textContent = fmtClock(freeMs - elapsedMs) + " of free time left before detention bills.";
+    }
+    toggle.textContent = running ? "Pause clock" : (elapsedMs > 0 ? "Resume clock" : "Start clock");
+  }
+  setInterval(function(){ if (running) render(); }, 200);
+
+  toggle.addEventListener("click", function(){
+    if (running) { baseMs = elapsedNow(); running = false; startStamp = null; }
+    else { running = true; startStamp = Date.now(); }
+    render();
+  });
+  $("clock-reset").addEventListener("click", function(){
+    running = false; baseMs = 0; startStamp = null; alerted = false;
+    alertBox.classList.remove("show"); render();
+  });
+  $("stop-type").addEventListener("change", function(){
+    $("console-title").textContent = this.value + " · Dock clock";
+  });
+  $("free-time").addEventListener("change", render);
+  $("rate").addEventListener("input", render);
+  function setSpeed(s){
+    baseMs = elapsedNow();
+    if (running) startStamp = Date.now();
+    speed = s;
+    $("speed-1").setAttribute("aria-pressed", s === 1 ? "true" : "false");
+    $("speed-60").setAttribute("aria-pressed", s === 60 ? "true" : "false");
+  }
+  $("speed-1").addEventListener("click", function(){ setSpeed(1); });
+  $("speed-60").addEventListener("click", function(){ setSpeed(60); });
+  render();
+
+  /* ---------- Profit check ---------- */
+  function calc(){
+    var pay = Math.max(0, parseFloat($("pay").value) || 0);
+    var loaded = Math.max(0, parseFloat($("loaded").value) || 0);
+    var dead = Math.max(0, parseFloat($("deadhead").value) || 0);
+    var mpg = Math.max(0.1, parseFloat($("mpg").value) || 0.1);
+    var diesel = Math.max(0, parseFloat($("diesel").value) || 0);
+    var miles = loaded + dead;
+    var fuel = miles / mpg * diesel;
+    $("r-miles").textContent = miles.toLocaleString("en-US") + " mi";
+    $("r-fuel").textContent = money(fuel);
+    $("r-permile").textContent = miles > 0 ? money(pay / miles) : "—";
+    $("r-left").textContent = money(pay - fuel);
+  }
+  ["pay","loaded","deadhead","mpg","diesel"].forEach(function(id){
+    $(id).addEventListener("input", calc);
+  });
+  calc();
+})();
+</script>
+</body>
+</html>
