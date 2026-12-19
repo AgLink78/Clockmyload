@@ -318,8 +318,8 @@
   .f textarea{min-height:76px; resize:vertical}
   .f input:focus, .f select:focus, .f textarea:focus{outline:2px solid var(--amber); outline-offset:1px}
   .f .hint{font-size:13px; color:var(--muted); margin-top:4px}
-  .type-cards{display:grid; grid-template-columns:1fr 1fr; gap:10px}
-  @media (max-width:420px){ .type-cards{grid-template-columns:1fr} }
+  .type-cards{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px}
+  @media (max-width:480px){ .type-cards{grid-template-columns:1fr} }
   .type-card{position:relative; display:block; cursor:pointer}
   .type-card input{position:absolute; opacity:0; inset:0; margin:0; cursor:pointer}
   .type-card span{display:block; border:2px solid var(--line); border-radius:14px; padding:12px 14px; background:var(--bg); min-height:78px}
@@ -428,6 +428,34 @@
   .pk-btn:disabled{opacity:.6;cursor:wait}
   .form-msg.ok{color:var(--green)}
   .ws-btn.passkey-ok{border-color:var(--green);color:var(--green)}
+  .route-box{background:var(--surface2); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:grid; gap:8px}
+  .route-box-top{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px}
+  .route-summary{font-weight:700; font-size:15px; color:var(--ink)}
+  .route-pins{font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted); word-break:break-word}
+  .route-maps-link{font-size:13.5px; font-weight:700; color:var(--amber-ink); text-decoration:underline}
+  .driver-banner{margin-top:16px; background:var(--asphalt); color:var(--panel-ink); border:1.5px solid var(--amber); border-radius:16px; padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
+  .driver-banner strong{color:var(--amber)}
+  .clock-gps-box{margin-top:16px; padding:14px 16px; border-radius:14px; background:var(--asphalt2); border:1px solid #39424e; display:grid; gap:10px}
+  .clock-gps-head{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px}
+  .clock-gps-target{font-size:13.5px; color:var(--panel-muted); font-family:"IBM Plex Mono",monospace; word-break:break-word}
+  .clock-gps-controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+  .clock-gps-controls select{min-height:40px; border-radius:10px; border:1px solid #39424e; background:var(--asphalt); color:var(--panel-ink); padding:6px 10px}
+  .clock-gps-out{font-size:13.5px; font-family:"IBM Plex Mono",monospace; color:var(--panel-muted); margin:0}
+  .inv-auth-box{margin-top:18px; background:var(--asphalt2); border:1px solid #39424e; border-radius:16px; padding:18px}
+  .inv-auth-tabs{display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--asphalt); border-radius:999px; padding:4px; margin-bottom:14px}
+  .inv-auth-tabs button{border:0; background:transparent; color:var(--panel-muted); border-radius:999px; padding:8px 12px; font-weight:700; font-size:14px}
+  .inv-auth-tabs button[aria-selected="true"]{background:var(--amber); color:#1a1206}
+  .inv-role-pill{display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; background:rgba(245,158,11,.16); color:var(--amber); font-size:13px; font-weight:700; margin-bottom:10px}
+  .inv-auth-box .f label{color:var(--panel-muted)}
+  .inv-auth-box .f input{background:var(--asphalt); border-color:#39424e; color:var(--panel-ink)}
+  .inv-auth-box .pk-divider{color:var(--panel-muted)}
+  .inv-auth-box .pk-divider::before, .inv-auth-box .pk-divider::after{background:#39424e}
+  .inv-auth-box .pk-btn{background:var(--asphalt); border-color:#39424e; color:var(--panel-ink)}
+  .inv-auth-box .pk-btn:hover{border-color:var(--amber)}
+  .inv-signedin-box{margin-top:18px; background:rgba(29,158,108,.12); border:1.5px solid var(--green); border-radius:16px; padding:16px; display:grid; gap:10px}
+  .inv-offline-row{margin-top:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-size:14px; color:var(--panel-muted)}
+  .inv-offline-btn{background:none; border:0; color:var(--panel-muted); text-decoration:underline; padding:4px 0; font-size:14px; cursor:pointer}
+  .inv-offline-btn:hover{color:var(--panel-ink)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -582,6 +610,7 @@
     </section>
 
     <section class="app-panel" id="panel-loads" role="tabpanel">
+      <div class="driver-banner" id="driver-carrier-banner" hidden></div>
       <div class="cal" aria-label="Booking calendar">
         <div class="cal-head">
           <h3 id="cal-title">This week</h3>
@@ -653,6 +682,21 @@
       <div class="clock-attach field">
         <label for="clock-load">Attach clock to a load (optional)</label>
         <select id="clock-load"></select>
+      </div>
+      <div class="clock-gps-box" id="clock-gps-box">
+        <div class="clock-gps-head">
+          <strong style="font-size:14px;text-transform:uppercase;letter-spacing:.05em">GPS Dock Geofence</strong>
+          <span class="clock-gps-target" id="clock-gps-target">Select a load with delivery GPS or check current location.</span>
+        </div>
+        <div class="clock-gps-controls">
+          <button type="button" class="ws-btn small primary" id="clock-gps-btn">Check Dock GPS / Start Arrival Clock</button>
+          <select id="clock-gps-radius" aria-label="Geofence radius">
+            <option value="150">150 m radius</option>
+            <option value="250" selected>250 m radius</option>
+            <option value="500">500 m radius</option>
+          </select>
+        </div>
+        <p class="clock-gps-out" id="clock-gps-out" aria-live="polite">GPS not checked yet.</p>
       </div>
       <div class="console-btns">
         <button type="button" id="clock-toggle">Start clock</button>
@@ -735,11 +779,58 @@
       <div class="inv-facts" id="inv-facts"></div>
 
       <div id="inv-accept-block">
-        <div class="inv-actions">
-          <button type="button" class="ws-btn primary" id="inv-accept">Accept &amp; Link My Phone</button>
-          <a class="ws-btn" id="inv-decline" href="/">Not now</a>
+        <div class="inv-signedin-box" id="inv-signedin-box" hidden>
+          <div id="inv-signedin-text"></div>
+          <div class="inv-actions" style="margin-top:4px">
+            <button type="button" class="ws-btn primary" id="inv-link-signedin">Accept Invite &amp; Open Driver Workspace</button>
+            <button type="button" class="ws-btn" id="inv-signout-switch">Sign out / use another account</button>
+          </div>
+          <p class="form-msg" id="inv-signedin-msg" role="alert"></p>
         </div>
-        <p class="inv-lede" style="font-size:15px">Tapping accept links this phone to your carrier on this device and asks for location and notification permission, so dock arrival can be detected and alerts can show on this phone.</p>
+
+        <div class="inv-auth-box" id="inv-auth-box">
+          <div class="inv-auth-tabs" role="tablist">
+            <button type="button" role="tab" id="inv-tab-create" aria-selected="true" aria-controls="inv-form-create">New? Create Driver Account</button>
+            <button type="button" role="tab" id="inv-tab-signin" aria-selected="false" aria-controls="inv-form-signin">Already have an account? Sign In</button>
+          </div>
+
+          <form id="inv-form-create" novalidate>
+            <span class="inv-role-pill" id="inv-role-pill">Account type: Driver</span>
+            <div class="form-grid" style="margin-top:8px">
+              <div class="f full"><label for="inv-reg-name">Your full name</label><input id="inv-reg-name" type="text" autocomplete="name" maxlength="80" required /></div>
+              <div class="f full"><label for="inv-reg-email">Email</label><input id="inv-reg-email" type="email" autocomplete="email" maxlength="120" required /></div>
+              <div class="f full"><label for="inv-reg-pass">Password (min 6 characters)</label><input id="inv-reg-pass" type="password" autocomplete="new-password" minlength="6" required /></div>
+            </div>
+            <p class="form-msg" id="inv-create-msg" role="alert"></p>
+            <div class="inv-actions" style="margin-top:14px">
+              <button type="submit" class="ws-btn primary" id="inv-create-btn">Create Driver Account &amp; Link Phone</button>
+            </div>
+          </form>
+
+          <form id="inv-form-signin" novalidate hidden>
+            <div class="form-grid" style="margin-top:8px">
+              <div class="f full"><label for="inv-in-email">Email</label><input id="inv-in-email" type="email" autocomplete="email webauthn" maxlength="120" required /></div>
+              <div class="f full"><label for="inv-in-pass">Password</label><input id="inv-in-pass" type="password" autocomplete="current-password" required /></div>
+            </div>
+            <p class="form-msg" id="inv-signin-msg" role="alert"></p>
+            <div class="inv-actions" style="margin-top:14px">
+              <button type="button" class="ws-btn small" id="inv-resend-btn" hidden>Resend confirmation email</button>
+              <button type="submit" class="ws-btn primary" id="inv-signin-btn">Sign In &amp; Link Phone</button>
+            </div>
+            <div id="inv-passkey-wrap">
+              <div class="pk-divider">or</div>
+              <button type="button" class="pk-btn" id="inv-passkey-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg>
+                <span>Sign in with Passkey (Face ID / Touch ID)</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="inv-offline-row">
+          <button type="button" class="inv-offline-btn" id="inv-accept">Accept on this device without an account (offline test)</button>
+          <a class="inv-offline-btn" id="inv-decline" href="/">Not now</a>
+        </div>
       </div>
 
       <div id="inv-dock" hidden>
@@ -800,6 +891,7 @@
           <div class="type-cards" role="radiogroup" aria-labelledby="acct-type-lbl">
             <label class="type-card"><input type="radio" name="acct-type" value="carrier" checked /><span><strong>Owner-Operator / Trucking Company</strong><small>Haul loads, clock detention, manage drivers</small></span></label>
             <label class="type-card"><input type="radio" name="acct-type" value="shipper" /><span><strong>Shipper</strong><small>Book and track loads with carriers</small></span></label>
+            <label class="type-card"><input type="radio" name="acct-type" value="driver" /><span><strong>Driver</strong><small>Linked to a trucking company; view assigned loads &amp; run GPS dock clock</small></span></label>
           </div>
         </div>
         <div class="f"><label for="reg-name">Full name</label><input id="reg-name" type="text" autocomplete="name" maxlength="80" required /></div>
@@ -849,8 +941,16 @@
         <div class="f"><label for="ld-slot">Slot</label><select id="ld-slot"><option value="AM">Morning (AM)</option><option value="PM">Afternoon (PM)</option></select></div>
         <div class="f"><label for="ld-type">Stop type</label><select id="ld-type"><option value="Pickup">Pickup</option><option value="Delivery">Delivery</option></select></div>
         <div class="f" id="ld-driver-wrap"><label for="ld-driver">Assigned driver (optional)</label><select id="ld-driver"><option value="">Unassigned</option></select></div>
-        <div class="f"><label for="ld-origin">Pickup location</label><input id="ld-origin" type="text" maxlength="80" /></div>
-        <div class="f"><label for="ld-dest">Delivery location</label><input id="ld-dest" type="text" maxlength="80" /></div>
+        <div class="f full"><label for="ld-origin">Pickup address or GPS coordinates</label><input id="ld-origin" type="text" maxlength="200" placeholder="123 Warehouse Rd, Miami, FL  or  25.7617, -80.1918" /></div>
+        <div class="f full"><label for="ld-dest">Delivery / Dock address or GPS coordinates</label><input id="ld-dest" type="text" maxlength="200" placeholder="456 Dock Way, Jacksonville, FL  or  30.3322, -81.6557" /></div>
+        <div class="f full route-box" id="ld-route-box">
+          <div class="route-box-top">
+            <button type="button" class="ws-btn small" id="ld-calc-route">Calculate Route &amp; Miles</button>
+            <a class="route-maps-link" id="ld-route-maps" href="#" target="_blank" rel="noopener" hidden>Open Route in Maps ↗</a>
+          </div>
+          <div class="route-summary" id="ld-route-summary">Enter a street address or GPS coordinates (lat, lng) for pickup and delivery to calculate road miles and dock geofence pins.</div>
+          <div class="route-pins" id="ld-route-pins" hidden></div>
+        </div>
         <div class="f"><label for="ld-pay">Load pay $</label><input id="ld-pay" type="number" inputmode="decimal" min="0" step="0.01" /></div>
         <div class="f"><label for="ld-loaded">Loaded miles</label><input id="ld-loaded" type="number" inputmode="numeric" min="0" step="1" /></div>
         <div class="f"><label for="ld-dead">Deadhead miles</label><input id="ld-dead" type="number" inputmode="numeric" min="0" step="1" /></div>
@@ -973,8 +1073,10 @@
   var cloudSession = null; // Supabase Session
   var cloudProfile = null; // { id, full_name, company_name, email, account_type, phone, profit_settings }
   var cloudPasskeyCount = 0;
+  var driverCarrierLinks = []; // populated via get_driver_carrier_links()
   var cloudSyncTimer = null;
   var cloudSyncState = "idle"; // idle | syncing | synced | offline
+  var K_PENDING_INVITE = "cml_pending_invite_v1";
   var data = emptyData();
 
   function currentAccount(){
@@ -982,16 +1084,19 @@
     var u = cloudSession.user;
     var m = u.user_metadata || {};
     var p = cloudProfile || {};
+    var rawType = p.account_type || m.account_type;
+    var acctType = rawType === "shipper" ? "shipper" : (rawType === "driver" ? "driver" : "carrier");
     return {
       id: u.id,
       email: (u.email || p.email || "").toLowerCase(),
       name: p.full_name || m.full_name || (u.email ? u.email.split("@")[0] : "Driver"),
       company: p.company_name || m.company_name || "",
-      accountType: (p.account_type || m.account_type) === "shipper" ? "shipper" : "carrier",
+      accountType: acctType,
       phone: p.phone || m.phone || ""
     };
   }
   function isCarrier(){ var a = currentAccount(); return !!a && a.accountType === "carrier"; }
+  function isDriver(){ var a = currentAccount(); return !!a && a.accountType === "driver"; }
   function loadData(){
     var a = currentAccount();
     var d = (a ? lsGet(dataKey(a.email), null) : null) || emptyData();
@@ -1052,9 +1157,14 @@
       inviteStatus: r.invite_status || "pending"
     };
   }
+  function numOrNull(v){ var n = parseFloat(v); return isFinite(n) ? n : null; }
   function mapLoadToRow(l, userId){
     if (!isUuid(l.id)) l.id = newUuid();
     var drvId = isUuid(l.driverId) ? l.driverId : null;
+    var pLat = numOrNull(l.pickupLat), pLng = numOrNull(l.pickupLng);
+    var dLat = numOrNull(l.deliveryLat), dLng = numOrNull(l.deliveryLng);
+    var rMiles = num(l.routeMiles) || null;
+    var rDur = num(l.routeDurationMin) ? Math.round(num(l.routeDurationMin)) : null;
     return {
       id: l.id,
       user_id: userId,
@@ -1065,12 +1175,26 @@
       load_type: l.type === "Delivery" ? "Delivery" : "Pickup",
       origin: l.origin || null,
       destination: l.dest || null,
+      pickup_address: l.pickupAddress || l.origin || null,
+      pickup_lat: pLat,
+      pickup_lng: pLng,
+      delivery_address: l.deliveryAddress || l.dest || null,
+      delivery_lat: dLat,
+      delivery_lng: dLng,
+      dock_address: l.deliveryAddress || l.dest || null,
+      dock_lat: dLat,
+      dock_lng: dLng,
+      geofence_radius_m: l.geofenceRadiusM ? Math.round(num(l.geofenceRadiusM)) : 250,
+      route_miles: rMiles,
+      route_duration_min: rDur,
       rate: num(l.pay),
       driver_id: drvId,
       shipper_contact: l.shipperContact || null,
       shipper_phone: l.shipperPhone || null,
       gate: l.gate || null,
       bol_number: l.bol || null,
+      arrival_at: l.arrivedAt || null,
+      departure_at: l.departedAt || null,
       detention_ms: Math.round(num(l.detMs)),
       detention_owed: num(l.detOwed),
       bol_data_url: l.bolFile || null,
@@ -1089,17 +1213,30 @@
   }
   function mapRowToLoad(r){
     var ex = r.extra || {};
+    var rMiles = num(r.route_miles);
+    var dLat = r.delivery_lat != null ? Number(r.delivery_lat) : (r.dock_lat != null ? Number(r.dock_lat) : null);
+    var dLng = r.delivery_lng != null ? Number(r.delivery_lng) : (r.dock_lng != null ? Number(r.dock_lng) : null);
     return {
       id: r.id,
+      userId: r.user_id || "",
       customer: r.title || "",
       ref: r.ref || "",
       date: r.load_date || ymd(new Date()),
       slot: r.slot === "PM" ? "PM" : "AM",
       type: r.load_type === "Delivery" ? "Delivery" : "Pickup",
-      origin: r.origin || "",
-      dest: r.destination || "",
+      origin: r.origin || r.pickup_address || "",
+      dest: r.destination || r.delivery_address || r.dock_address || "",
+      pickupAddress: r.pickup_address || r.origin || "",
+      pickupLat: r.pickup_lat != null ? Number(r.pickup_lat) : null,
+      pickupLng: r.pickup_lng != null ? Number(r.pickup_lng) : null,
+      deliveryAddress: r.delivery_address || r.dock_address || r.destination || "",
+      deliveryLat: isFinite(dLat) ? dLat : null,
+      deliveryLng: isFinite(dLng) ? dLng : null,
+      geofenceRadiusM: r.geofence_radius_m ? Number(r.geofence_radius_m) : 250,
+      routeMiles: rMiles,
+      routeDurationMin: r.route_duration_min ? Number(r.route_duration_min) : 0,
       pay: num(r.rate),
-      loaded: num(ex.loaded),
+      loaded: num(ex.loaded) || rMiles,
       dead: num(ex.dead),
       mpg: num(ex.mpg),
       diesel: num(ex.diesel),
@@ -1109,6 +1246,8 @@
       gate: r.gate || "",
       bol: r.bol_number || "",
       notes: r.notes || "",
+      arrivedAt: r.arrival_at || null,
+      departedAt: r.departure_at || null,
       detMs: num(r.detention_ms),
       detOwed: num(r.detention_owed),
       stamps: Array.isArray(ex.stamps) ? ex.stamps : [],
@@ -1123,16 +1262,31 @@
     if (!sb || !cloudSession || !cloudSession.user) return;
     var userId = cloudSession.user.id;
     try {
-      if (data.drivers.length > 0) {
-        var drvRows = data.drivers.map(function(d){ return mapDriverToRow(d, userId); });
-        await sb.from("linked_drivers").upsert(drvRows, { onConflict: "id" });
-      }
-      if (data.loads.length > 0) {
-        var loadRows = data.loads.map(function(l){ return mapLoadToRow(l, userId); });
-        await sb.from("loads").upsert(loadRows, { onConflict: "id" });
-      }
-      if (data.profit) {
-        await sb.from("profiles").update({ profit_settings: data.profit, updated_at: new Date().toISOString() }).eq("id", userId);
+      if (isDriver()) {
+        // Drivers only update dock arrival/departure/detention on assigned loads
+        for (var i = 0; i < data.loads.length; i++) {
+          var l = data.loads[i];
+          if (!isUuid(l.id)) continue;
+          await sb.from("loads").update({
+            arrival_at: l.arrivedAt || null,
+            departure_at: l.departedAt || null,
+            detention_ms: Math.round(num(l.detMs)),
+            detention_owed: num(l.detOwed),
+            updated_at: new Date().toISOString()
+          }).eq("id", l.id);
+        }
+      } else {
+        if (data.drivers.length > 0) {
+          var drvRows = data.drivers.map(function(d){ return mapDriverToRow(d, userId); });
+          await sb.from("linked_drivers").upsert(drvRows, { onConflict: "id" });
+        }
+        if (data.loads.length > 0) {
+          var loadRows = data.loads.map(function(l){ return mapLoadToRow(l, userId); });
+          await sb.from("loads").upsert(loadRows, { onConflict: "id" });
+        }
+        if (data.profit) {
+          await sb.from("profiles").update({ profit_settings: data.profit, updated_at: new Date().toISOString() }).eq("id", userId);
+        }
       }
       cloudSyncState = "synced";
     } catch (e) {
@@ -1147,14 +1301,27 @@
     cloudSyncState = "syncing";
     updateSyncSubtitle();
     try {
-      var [profRes, drvRes, loadRes, pkRes] = await Promise.all([
+      // Auto-accept any pending invite code saved before email confirmation
+      var pendingCode = lsGet(K_PENDING_INVITE, "");
+      if (pendingCode) {
+        try {
+          var accRes = await sb.rpc("accept_driver_invite", { p_invite_code: pendingCode });
+          if (accRes && !accRes.error && accRes.data && accRes.data.ok) {
+            lsDel(K_PENDING_INVITE);
+          }
+        } catch (e) {}
+      }
+
+      var [profRes, drvRes, loadRes, pkRes, linkRes] = await Promise.all([
         sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
         sb.from("linked_drivers").select("*").eq("carrier_id", userId).order("created_at", { ascending: true }),
-        sb.from("loads").select("*").eq("user_id", userId).order("load_date", { ascending: true }),
-        sb.from("passkey_credentials").select("id").eq("user_id", userId)
+        sb.from("loads").select("*").order("load_date", { ascending: true }),
+        sb.from("passkey_credentials").select("id").eq("user_id", userId),
+        sb.rpc("get_driver_carrier_links")
       ]);
       if (profRes && profRes.data) cloudProfile = profRes.data;
       cloudPasskeyCount = (pkRes && Array.isArray(pkRes.data)) ? pkRes.data.length : 0;
+      driverCarrierLinks = (linkRes && Array.isArray(linkRes.data)) ? linkRes.data : [];
 
       var remoteDrivers = (drvRes && Array.isArray(drvRes.data)) ? drvRes.data.map(mapRowToDriver) : [];
       var remoteLoads = (loadRes && Array.isArray(loadRes.data)) ? loadRes.data.map(mapRowToLoad) : [];
@@ -1162,8 +1329,12 @@
         ? cloudProfile.profit_settings
         : null;
 
-      // If cloud has data, use it; if cloud is empty and local cache had pre-cloud items, push them up!
-      if (remoteDrivers.length > 0 || remoteLoads.length > 0 || remoteProfit) {
+      if (isDriver()) {
+        data.drivers = [];
+        data.loads = remoteLoads;
+        var aDrv = currentAccount();
+        if (aDrv) lsSet(dataKey(aDrv.email), data);
+      } else if (remoteDrivers.length > 0 || remoteLoads.length > 0 || remoteProfit) {
         data.drivers = remoteDrivers;
         data.loads = remoteLoads;
         if (remoteProfit) data.profit = remoteProfit;
@@ -1191,7 +1362,11 @@
   function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
   function parseYmd(s){ var p = String(s||"").split("-"); return new Date(+p[0], (+p[1]||1) - 1, +p[2] || 1); }
   function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function typeLabel(t){ return t === "shipper" ? "Shipper" : "Owner-Operator / Trucking Co."; }
+  function typeLabel(t){
+    if (t === "shipper") return "Shipper";
+    if (t === "driver") return "Driver";
+    return "Owner-Operator / Trucking Co.";
+  }
 
   function openModal(id){ var d = $(id); if (d.showModal) { if (!d.open) d.showModal(); } else { d.setAttribute("open", ""); } }
   function closeModal(id){ var d = $(id); if (d.close) d.close(); else d.removeAttribute("open"); }
@@ -1238,8 +1413,10 @@
 
   function updateCompanyLabel(){
     var t = document.querySelector('input[name="acct-type"]:checked');
-    var shipper = t && t.value === "shipper";
-    $("reg-company-lbl").textContent = shipper ? "Company / Facility name" : "Carrier / Company name (optional)";
+    var val = t ? t.value : "carrier";
+    $("reg-company-lbl").textContent = val === "shipper"
+      ? "Company / Facility name"
+      : (val === "driver" ? "Trucking company (optional)" : "Carrier / Company name (optional)");
   }
   Array.prototype.forEach.call(document.querySelectorAll('input[name="acct-type"]'), function(r){
     r.addEventListener("change", updateCompanyLabel);
@@ -1264,7 +1441,7 @@
     var email = $("reg-email").value.trim().toLowerCase();
     var pw = $("reg-pass").value;
     var t = document.querySelector('input[name="acct-type"]:checked');
-    var type = t && t.value === "shipper" ? "shipper" : "carrier";
+    var type = t && (t.value === "shipper" || t.value === "driver") ? t.value : "carrier";
     if (!name) { setMsg(msg, "Please enter your full name.", false); return; }
     if (!validEmail(email)) { setMsg(msg, "Please enter a valid email.", false); return; }
     if (pw.length < 6) { setMsg(msg, "Password must be at least 6 characters.", false); return; }
@@ -1360,66 +1537,68 @@
   }
 
   /* ---------- Passkey Sign-In (Face ID / Touch ID / Device PIN) ---------- */
+  async function runPasskeySignIn(email, msg, btn, onSuccess){
+    setMsg(msg, "", false);
+    if (!passkeySupported()) { setMsg(msg, "Passkeys aren't supported in this browser.", false); return; }
+    if (!sb) { setMsg(msg, "Cloud service is still loading.", false); return; }
+    btn.disabled = true;
+    setMsg(msg, "Waiting for Face ID / Touch ID…", true);
+    try {
+      var optRes = await callPasskeyFn({ action: "login_options", email: email || undefined });
+      var pubKey = Object.assign({}, optRes.options);
+      pubKey.challenge = b64uToBuf(pubKey.challenge);
+      if (Array.isArray(pubKey.allowCredentials)) {
+        pubKey.allowCredentials = pubKey.allowCredentials.map(function(c){
+          return Object.assign({}, c, { id: b64uToBuf(c.id) });
+        });
+      }
+      var cred = await navigator.credentials.get({ publicKey: pubKey });
+      if (!cred) throw new Error("Passkey prompt was cancelled.");
+      var assertion = {
+        id: cred.id,
+        rawId: bufToB64u(cred.rawId),
+        type: cred.type,
+        clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+        authenticatorAttachment: cred.authenticatorAttachment || undefined,
+        response: {
+          clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+          authenticatorData: bufToB64u(cred.response.authenticatorData),
+          signature: bufToB64u(cred.response.signature),
+          userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : undefined
+        }
+      };
+      setMsg(msg, "Verifying passkey…", true);
+      var verRes = await callPasskeyFn({
+        action: "login_verify",
+        challengeId: optRes.challengeId,
+        response: assertion
+      });
+      var otpRes = await sb.auth.verifyOtp({
+        token_hash: verRes.hashed_token,
+        type: "magiclink"
+      });
+      if (otpRes.error || !otpRes.data || !otpRes.data.session) {
+        throw new Error((otpRes.error && otpRes.error.message) || "Could not start cloud session.");
+      }
+      cloudSession = otpRes.data.session;
+      if (typeof onSuccess === "function") await onSuccess();
+    } catch (e) {
+      var em = (e && e.name === "NotAllowedError") ? "Passkey sign-in was cancelled." : (e && e.message ? e.message : "Passkey sign-in failed.");
+      setMsg(msg, em, false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
   if ($("passkey-signin-btn")) {
-    $("passkey-signin-btn").addEventListener("click", async function(){
-      var msg = $("signin-msg");
-      var btn = $("passkey-signin-btn");
-      setMsg(msg, "", false);
-      if (!passkeySupported()) { setMsg(msg, "Passkeys aren't supported in this browser.", false); return; }
-      if (!sb) { setMsg(msg, "Cloud service is still loading.", false); return; }
-      btn.disabled = true;
-      setMsg(msg, "Waiting for Face ID / Touch ID…", true);
-      try {
-        var email = $("in-email").value.trim().toLowerCase();
-        var optRes = await callPasskeyFn({ action: "login_options", email: email || undefined });
-        var pubKey = Object.assign({}, optRes.options);
-        pubKey.challenge = b64uToBuf(pubKey.challenge);
-        if (Array.isArray(pubKey.allowCredentials)) {
-          pubKey.allowCredentials = pubKey.allowCredentials.map(function(c){
-            return Object.assign({}, c, { id: b64uToBuf(c.id) });
-          });
-        }
-        var cred = await navigator.credentials.get({ publicKey: pubKey });
-        if (!cred) throw new Error("Passkey prompt was cancelled.");
-        var assertion = {
-          id: cred.id,
-          rawId: bufToB64u(cred.rawId),
-          type: cred.type,
-          clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
-          authenticatorAttachment: cred.authenticatorAttachment || undefined,
-          response: {
-            clientDataJSON: bufToB64u(cred.response.clientDataJSON),
-            authenticatorData: bufToB64u(cred.response.authenticatorData),
-            signature: bufToB64u(cred.response.signature),
-            userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : undefined
-          }
-        };
-        setMsg(msg, "Verifying passkey…", true);
-        var verRes = await callPasskeyFn({
-          action: "login_verify",
-          challengeId: optRes.challengeId,
-          response: assertion
-        });
-        var otpRes = await sb.auth.verifyOtp({
-          token_hash: verRes.hashed_token,
-          type: "magiclink"
-        });
-        if (otpRes.error || !otpRes.data || !otpRes.data.session) {
-          throw new Error((otpRes.error && otpRes.error.message) || "Could not start cloud session.");
-        }
-        cloudSession = otpRes.data.session;
+    $("passkey-signin-btn").addEventListener("click", function(){
+      runPasskeySignIn($("in-email").value.trim().toLowerCase(), $("signin-msg"), $("passkey-signin-btn"), async function(){
         $("form-signin").reset();
         closeModal("auth-modal");
         refreshAll();
         await syncFromCloud();
         showPanel("loads");
         window.scrollTo(0, 0);
-      } catch (e) {
-        var em = (e && e.name === "NotAllowedError") ? "Passkey sign-in was cancelled." : (e && e.message ? e.message : "Passkey sign-in failed.");
-        setMsg(msg, em, false);
-      } finally {
-        btn.disabled = false;
-      }
+      });
     });
   }
 
@@ -1490,6 +1669,7 @@
   function isShipper(){ var a = currentAccount(); return !!a && a.accountType === "shipper"; }
 
   function renderAccountUI(){
+    if (!$("invite-view").hidden) return;
     var a = currentAccount();
     $("nav-signin").hidden = !!a;
     $("nav-signup").hidden = !!a;
@@ -1510,7 +1690,11 @@
       $("add-passkey-btn").classList.toggle("passkey-ok", cloudPasskeyCount > 0);
     }
     var carrier = isCarrier();
+    var driver = isDriver();
     $("tab-drivers").hidden = !carrier;
+    $("tab-profit").hidden = driver;
+    $("add-load-btn").hidden = driver;
+    $("empty-add-btn").hidden = driver;
     $("ld-driver-wrap").hidden = !carrier;
     applyRoleLabels();
   }
@@ -1518,6 +1702,40 @@
   /* ---------- Role-specific labels ---------- */
   function applyRoleLabels(){
     var shipper = isShipper();
+    var driver = isDriver();
+    var banner = $("driver-carrier-banner");
+    if (driver) {
+      var carrierNames = driverCarrierLinks.map(function(x){ return x.company_name || x.carrier_name; }).filter(Boolean);
+      var linkedText = carrierNames.length ? carrierNames.join(", ") : (currentAccount() && currentAccount().company ? currentAccount().company : "");
+      $("app-title").textContent = "Driver workspace";
+      $("app-sub").textContent = linkedText
+        ? "Linked to " + linkedText + " · View your assigned loads, open turn-by-turn navigation, and clock dock arrivals with GPS."
+        : "View your assigned loads, open turn-by-turn navigation, and clock dock arrivals with GPS.";
+      $("tab-loads").textContent = "My Assigned Loads";
+      $("tab-clock").textContent = "Dock Clock (GPS)";
+      $("tab-bols").textContent = "BOLs";
+      $("cal-empty-title").textContent = "No assigned loads yet — when your carrier assigns a load to you, it will appear here automatically.";
+      if (banner) {
+        banner.hidden = false;
+        banner.innerHTML = "";
+        var left = el("div");
+        if (linkedText) {
+          left.appendChild(document.createTextNode("Linked carrier: "));
+          left.appendChild(el("strong", null, linkedText));
+        } else {
+          left.appendChild(document.createTextNode("Not linked to a carrier yet — open the invite text link from your carrier while signed in."));
+        }
+        banner.appendChild(left);
+        var refreshBtn = el("button", "ws-btn small", "Refresh loads");
+        refreshBtn.type = "button";
+        refreshBtn.style.color = "var(--panel-ink)";
+        refreshBtn.style.borderColor = "#39424e";
+        refreshBtn.addEventListener("click", function(){ syncFromCloud(); });
+        banner.appendChild(refreshBtn);
+      }
+      return;
+    }
+    if (banner) banner.hidden = true;
     $("app-title").textContent = shipper ? "Shipper workspace" : "Carrier workspace";
     $("app-sub").textContent = shipper
       ? "Post and schedule your loads, follow dock time, keep BOLs, and review load costs. Everything starts blank — add your own loads."
@@ -1539,6 +1757,7 @@
   function showPanel(name){
     if (PANELS.indexOf(name) < 0) name = "loads";
     if (name === "drivers" && !isCarrier()) name = "loads";
+    if (name === "profit" && isDriver()) name = "loads";
     activePanel = name;
     PANELS.forEach(function(p){ $("panel-" + p).hidden = p !== name; });
     Array.prototype.forEach.call(document.querySelectorAll(".app-tab"), function(t){
@@ -1563,6 +1782,161 @@
     sel.value = selected && findDriver(selected) ? selected : "";
   }
 
+  /* ---------- GPS Coordinate Parser, Geocoder & Driving Route (OSRM + Haversine fallback) ---------- */
+  function parseGpsCoords(raw){
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    // Strip optional outer parentheses or brackets
+    var cleaned = s.replace(/^[\(\[]\s*/, "").replace(/\s*[\)\]]$/, "").trim();
+    // Pattern: signed decimal lat, lng (with comma or whitespace, optional N/S/E/W)
+    var m1 = cleaned.match(/^(-?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]+\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?$/i);
+    if (!m1) return null;
+    var lat = parseFloat(m1[1]);
+    var lng = parseFloat(m1[3]);
+    if (m1[2] && m1[2].toUpperCase() === "S") lat = -Math.abs(lat);
+    if (m1[2] && m1[2].toUpperCase() === "N") lat = Math.abs(lat);
+    if (m1[4] && m1[4].toUpperCase() === "W") lng = -Math.abs(lng);
+    if (m1[4] && m1[4].toUpperCase() === "E") lng = Math.abs(lng);
+    if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat: lat, lng: lng, label: lat.toFixed(5) + ", " + lng.toFixed(5), source: "gps" };
+  }
+
+  async function geocodeLocation(raw){
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    var gps = parseGpsCoords(s);
+    if (gps) return gps;
+    var url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(s);
+    var res = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!res.ok) throw new Error("Geocoding failed (HTTP " + res.status + ")");
+    var arr = await res.json();
+    if (!Array.isArray(arr) || !arr.length) throw new Error("Could not find location: " + s);
+    var lat = parseFloat(arr[0].lat), lng = parseFloat(arr[0].lon);
+    if (!isFinite(lat) || !isFinite(lng)) throw new Error("Invalid coordinates for: " + s);
+    return { lat: lat, lng: lng, label: arr[0].display_name || s, source: "address" };
+  }
+
+  function fmtDuration(min){
+    var m = Math.round(num(min));
+    if (!m) return "";
+    var h = Math.floor(m / 60), rem = m % 60;
+    if (h && rem) return "~" + h + " hr " + rem + " min";
+    if (h) return "~" + h + " hr";
+    return "~" + rem + " min";
+  }
+
+  function buildMapsUrl(pLat, pLng, pAddr, dLat, dLng, dAddr){
+    var orig = (pLat != null && pLng != null) ? (pLat + "," + pLng) : (pAddr || "");
+    var dest = (dLat != null && dLng != null) ? (dLat + "," + dLng) : (dAddr || "");
+    if (orig && dest) {
+      return "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(orig) + "&destination=" + encodeURIComponent(dest) + "&travelmode=driving";
+    }
+    if (dest) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(dest);
+    if (orig) return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(orig);
+    return "";
+  }
+
+  async function calculateDrivingRoute(p, d){
+    var osrmUrl = "https://router.project-osrm.org/route/v1/driving/" + p.lng + "," + p.lat + ";" + d.lng + "," + d.lat + "?overview=false";
+    try {
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      var tId = ctrl ? setTimeout(function(){ ctrl.abort(); }, 8000) : null;
+      var res = await fetch(osrmUrl, ctrl ? { signal: ctrl.signal } : undefined);
+      if (tId) clearTimeout(tId);
+      if (res.ok) {
+        var json = await res.json();
+        if (json && Array.isArray(json.routes) && json.routes[0] && isFinite(json.routes[0].distance)) {
+          var miles = Math.round((json.routes[0].distance / 1609.344) * 10) / 10;
+          var durMin = Math.max(1, Math.round((json.routes[0].duration || 0) / 60));
+          return { miles: miles, durationMin: durMin, source: "osrm" };
+        }
+      }
+    } catch (e) {}
+    // Graceful Haversine × 1.2 road-factor fallback
+    var straightM = haversine(p.lat, p.lng, d.lat, d.lng);
+    var estMiles = Math.round(((straightM * 1.2) / 1609.344) * 10) / 10;
+    var estMin = Math.max(1, Math.round((estMiles / 55) * 60));
+    return { miles: estMiles, durationMin: estMin, source: "estimate" };
+  }
+
+  var formRoute = {
+    pickupAddress: "", pickupLat: null, pickupLng: null,
+    deliveryAddress: "", deliveryLat: null, deliveryLng: null,
+    routeMiles: 0, routeDurationMin: 0, lastKey: "", autoFilledMiles: false
+  };
+
+  function renderFormRouteUI(statusText){
+    var sum = $("ld-route-summary"), pins = $("ld-route-pins"), maps = $("ld-route-maps");
+    if (statusText) {
+      sum.textContent = statusText;
+    } else if (formRoute.routeMiles > 0) {
+      var dur = fmtDuration(formRoute.routeDurationMin);
+      sum.textContent = formRoute.routeMiles.toLocaleString("en-US") + " mi" + (dur ? " · " + dur : "");
+    } else {
+      sum.textContent = "Enter a street address or GPS coordinates (lat, lng) for pickup and delivery to calculate road miles and dock geofence pins.";
+    }
+    var pinParts = [];
+    if (formRoute.pickupLat != null && formRoute.pickupLng != null) pinParts.push("Pickup GPS: " + formRoute.pickupLat.toFixed(5) + ", " + formRoute.pickupLng.toFixed(5));
+    if (formRoute.deliveryLat != null && formRoute.deliveryLng != null) pinParts.push("Delivery GPS: " + formRoute.deliveryLat.toFixed(5) + ", " + formRoute.deliveryLng.toFixed(5));
+    if (pinParts.length) {
+      pins.textContent = pinParts.join(" · ");
+      pins.hidden = false;
+    } else {
+      pins.textContent = "";
+      pins.hidden = true;
+    }
+    var url = buildMapsUrl(formRoute.pickupLat, formRoute.pickupLng, $("ld-origin").value.trim(), formRoute.deliveryLat, formRoute.deliveryLng, $("ld-dest").value.trim());
+    if (url && (formRoute.routeMiles > 0 || pinParts.length > 0)) {
+      maps.href = url;
+      maps.hidden = false;
+    } else {
+      maps.hidden = true;
+    }
+  }
+
+  async function runLoadRouteCalc(force){
+    var oVal = $("ld-origin").value.trim();
+    var dVal = $("ld-dest").value.trim();
+    if (!oVal || !dVal) {
+      if (force) renderFormRouteUI("Enter both pickup and delivery addresses or GPS coordinates first.");
+      return;
+    }
+    var key = oVal + "||" + dVal;
+    if (!force && formRoute.lastKey === key && formRoute.routeMiles > 0) return;
+    var btn = $("ld-calc-route");
+    if (btn) btn.disabled = true;
+    renderFormRouteUI("Calculating driving route & road miles…");
+    try {
+      var [p, d] = await Promise.all([geocodeLocation(oVal), geocodeLocation(dVal)]);
+      var rt = await calculateDrivingRoute(p, d);
+      formRoute = {
+        pickupAddress: oVal, pickupLat: p.lat, pickupLng: p.lng,
+        deliveryAddress: dVal, deliveryLat: d.lat, deliveryLng: d.lng,
+        routeMiles: rt.miles, routeDurationMin: rt.durationMin,
+        lastKey: key, autoFilledMiles: true
+      };
+      var loadedEl = $("ld-loaded");
+      if (!loadedEl.value || formRoute.autoFilledMiles) {
+        loadedEl.value = String(rt.miles);
+      }
+      renderFormRouteUI(rt.miles.toLocaleString("en-US") + " mi" + (rt.durationMin ? " · " + fmtDuration(rt.durationMin) : "") + (rt.source === "estimate" ? " (road estimate)" : " driving route"));
+    } catch (e) {
+      renderFormRouteUI(e && e.message ? e.message : "Could not calculate route. Check the address or GPS coordinates.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  if ($("ld-calc-route")) {
+    $("ld-calc-route").addEventListener("click", function(){ runLoadRouteCalc(true); });
+  }
+  $("ld-origin").addEventListener("blur", function(){
+    if ($("ld-origin").value.trim() && $("ld-dest").value.trim()) runLoadRouteCalc(false);
+  });
+  $("ld-dest").addEventListener("blur", function(){
+    if ($("ld-origin").value.trim() && $("ld-dest").value.trim()) runLoadRouteCalc(false);
+  });
+
   function openLoadForm(load, date, slot){
     var f = $("load-form");
     f.reset();
@@ -1575,8 +1949,21 @@
     $("ld-date").value = load ? load.date : (date || ymd(new Date()));
     $("ld-slot").value = load ? load.slot : (slot || "AM");
     $("ld-type").value = load ? load.type : "Pickup";
-    $("ld-origin").value = load ? load.origin || "" : "";
-    $("ld-dest").value = load ? load.dest || "" : "";
+    $("ld-origin").value = load ? (load.pickupAddress || load.origin || "") : "";
+    $("ld-dest").value = load ? (load.deliveryAddress || load.dest || "") : "";
+    formRoute = {
+      pickupAddress: load ? (load.pickupAddress || load.origin || "") : "",
+      pickupLat: load && load.pickupLat != null ? load.pickupLat : null,
+      pickupLng: load && load.pickupLng != null ? load.pickupLng : null,
+      deliveryAddress: load ? (load.deliveryAddress || load.dest || "") : "",
+      deliveryLat: load && load.deliveryLat != null ? load.deliveryLat : null,
+      deliveryLng: load && load.deliveryLng != null ? load.deliveryLng : null,
+      routeMiles: load ? num(load.routeMiles) : 0,
+      routeDurationMin: load ? num(load.routeDurationMin) : 0,
+      lastKey: load ? ((load.pickupAddress || load.origin || "") + "||" + (load.deliveryAddress || load.dest || "")) : "",
+      autoFilledMiles: false
+    };
+    renderFormRouteUI();
     ["pay","loaded","dead","mpg","diesel"].forEach(function(k){
       $("ld-" + k).value = load && load[k] ? load[k] : "";
     });
@@ -1619,7 +2006,19 @@
     load.type = $("ld-type").value === "Delivery" ? "Delivery" : "Pickup";
     load.origin = $("ld-origin").value.trim();
     load.dest = $("ld-dest").value.trim();
+    load.pickupAddress = load.origin;
+    load.deliveryAddress = load.dest;
+    var parsedP = parseGpsCoords(load.origin);
+    var parsedD = parseGpsCoords(load.dest);
+    var sameKey = formRoute.lastKey === (load.origin + "||" + load.dest);
+    load.pickupLat = sameKey && formRoute.pickupLat != null ? formRoute.pickupLat : (parsedP ? parsedP.lat : (load.pickupLat != null ? load.pickupLat : null));
+    load.pickupLng = sameKey && formRoute.pickupLng != null ? formRoute.pickupLng : (parsedP ? parsedP.lng : (load.pickupLng != null ? load.pickupLng : null));
+    load.deliveryLat = sameKey && formRoute.deliveryLat != null ? formRoute.deliveryLat : (parsedD ? parsedD.lat : (load.deliveryLat != null ? load.deliveryLat : null));
+    load.deliveryLng = sameKey && formRoute.deliveryLng != null ? formRoute.deliveryLng : (parsedD ? parsedD.lng : (load.deliveryLng != null ? load.deliveryLng : null));
+    load.routeMiles = sameKey && formRoute.routeMiles > 0 ? formRoute.routeMiles : num(load.routeMiles);
+    load.routeDurationMin = sameKey && formRoute.routeDurationMin > 0 ? formRoute.routeDurationMin : num(load.routeDurationMin);
     ["pay","loaded","dead","mpg","diesel"].forEach(function(k){ load[k] = num($("ld-" + k).value); });
+    if (!load.loaded && load.routeMiles > 0) load.loaded = load.routeMiles;
     load.shipperContact = $("ld-shipper-contact").value.trim();
     load.shipperPhone = $("ld-shipper-phone").value.trim();
     load.gate = $("ld-gate").value.trim();
@@ -1718,9 +2117,16 @@
       main.appendChild(el("div", "meta", [fmtDate(l.date) + " · " + (l.slot === "PM" ? "Afternoon" : "Morning") + " · " + l.type, route].filter(Boolean).join(" · ")));
       var chips = el("div", "chips");
       var p = loadProfit(l);
-      if (l.pay) chips.appendChild(el("span", "chip money", "Pay " + money(l.pay)));
-      if (p.miles) chips.appendChild(el("span", "chip", p.miles.toLocaleString("en-US") + " mi"));
-      if (l.pay || p.miles) chips.appendChild(el("span", "chip money amber", "Left after fuel " + money(num(l.pay) - p.fuel)));
+      var driver = isDriver();
+      if (l.routeMiles > 0) {
+        var rtLabel = l.routeMiles.toLocaleString("en-US") + " mi" + (l.routeDurationMin ? " · " + fmtDuration(l.routeDurationMin) : "");
+        chips.appendChild(el("span", "chip amber", rtLabel));
+      } else if (p.miles) {
+        chips.appendChild(el("span", "chip", p.miles.toLocaleString("en-US") + " mi"));
+      }
+      if (!driver && l.pay) chips.appendChild(el("span", "chip money", "Pay " + money(l.pay)));
+      if (!driver && (l.pay || p.miles)) chips.appendChild(el("span", "chip money amber", "Left after fuel " + money(num(l.pay) - p.fuel)));
+      if (l.deliveryLat != null && l.deliveryLng != null) chips.appendChild(el("span", "chip", "Dock GPS ready"));
       if (l.detMs) chips.appendChild(el("span", "chip money", "Detention " + fmtClock(l.detMs) + " · " + money(num(l.detOwed))));
       if (l.bol || l.bolFile) chips.appendChild(el("span", "chip amber", "BOL " + (l.bol || "attached")));
       if (l.gate) chips.appendChild(el("span", "chip", "Gate " + l.gate));
@@ -1731,18 +2137,27 @@
       if (l.notes) main.appendChild(el("div", "meta", l.notes));
       card.appendChild(main);
       var btns = el("div", "load-btns");
+      var navUrl = buildMapsUrl(l.pickupLat, l.pickupLng, l.pickupAddress || l.origin, l.deliveryLat, l.deliveryLng, l.deliveryAddress || l.dest);
+      if (navUrl) {
+        var navBtn = el("a", "ws-btn small", driver ? "Open Navigation ↗" : "Open Route in Maps ↗");
+        navBtn.href = navUrl; navBtn.target = "_blank"; navBtn.rel = "noopener";
+        btns.appendChild(navBtn);
+      }
       if (l.bolFile) {
         var view = el("a", "ws-btn small", "View BOL");
         view.href = l.bolFile; view.target = "_blank"; view.rel = "noopener";
         btns.appendChild(view);
       }
-      var clock = el("button", "ws-btn small", "Clock this load"); clock.type = "button";
+      var clock = el("button", "ws-btn small" + (driver ? " primary" : ""), driver ? "Dock GPS / Clock" : "Clock this load"); clock.type = "button";
       clock.addEventListener("click", function(){ $("clock-load").value = l.id; onClockLoadChange(); showPanel("clock"); window.scrollTo(0, 0); });
-      var edit = el("button", "ws-btn small", "Edit"); edit.type = "button";
-      edit.addEventListener("click", function(){ openLoadForm(l); });
-      var del = el("button", "ws-btn small danger", "Delete"); del.type = "button";
-      del.addEventListener("click", function(){ deleteLoad(l.id); });
-      btns.appendChild(clock); btns.appendChild(edit); btns.appendChild(del);
+      btns.appendChild(clock);
+      if (!driver) {
+        var edit = el("button", "ws-btn small", "Edit"); edit.type = "button";
+        edit.addEventListener("click", function(){ openLoadForm(l); });
+        var del = el("button", "ws-btn small danger", "Delete"); del.type = "button";
+        del.addEventListener("click", function(){ deleteLoad(l.id); });
+        btns.appendChild(edit); btns.appendChild(del);
+      }
       card.appendChild(btns);
       list.appendChild(card);
     });
@@ -1920,14 +2335,71 @@
     });
     clockLoadId = keep && findLoad(keep) ? keep : "";
     sel.value = clockLoadId;
+    updateClockGpsTarget();
     render();
+  }
+  function updateClockGpsTarget(){
+    var targetEl = $("clock-gps-target");
+    if (!targetEl) return;
+    var l = clockLoadId && findLoad(clockLoadId);
+    if (!l) {
+      targetEl.textContent = "Select a load with delivery GPS or check current location.";
+      return;
+    }
+    var addr = l.deliveryAddress || l.dest || "Delivery dock";
+    if (l.deliveryLat != null && l.deliveryLng != null) {
+      targetEl.textContent = addr + " (" + l.deliveryLat.toFixed(5) + ", " + l.deliveryLng.toFixed(5) + ")";
+    } else {
+      targetEl.textContent = addr + " (no GPS pin yet — will use current location)";
+    }
   }
   function onClockLoadChange(){
     clockLoadId = $("clock-load").value;
     var l = clockLoadId && findLoad(clockLoadId);
     if (l) { $("stop-type").value = l.type; $("console-title").textContent = l.type + " · Dock clock"; }
     $("clock-msg").textContent = "";
+    updateClockGpsTarget();
     render();
+  }
+  if ($("clock-gps-btn")) {
+    $("clock-gps-btn").addEventListener("click", function(){
+      var out = $("clock-gps-out");
+      if (!navigator.geolocation) { out.textContent = "GPS isn't supported in this browser."; return; }
+      var radius = parseInt(($("clock-gps-radius") && $("clock-gps-radius").value) || "250", 10) || 250;
+      var l = clockLoadId && findLoad(clockLoadId);
+      out.textContent = "Getting GPS fix…";
+      navigator.geolocation.getCurrentPosition(function(pos){
+        var lat = pos.coords.latitude, lng = pos.coords.longitude;
+        var acc = Math.round(pos.coords.accuracy || 0);
+        if (l && l.deliveryLat != null && l.deliveryLng != null) {
+          var distM = Math.round(haversine(lat, lng, l.deliveryLat, l.deliveryLng));
+          if (distM <= radius) {
+            arrivalStamp = new Date();
+            departureStamp = null;
+            if (!running && baseMs === 0) { running = true; startStamp = Date.now(); }
+            l.arrivedAt = arrivalStamp.toISOString();
+            saveData();
+            renderStamps(); render();
+            out.textContent = "Inside dock geofence (" + distM + " m from dock, ±" + acc + " m) — arrival stamped & clock started!";
+            notifyLoad("Arrived at dock", l.customer + " · Inside " + radius + " m geofence — detention clock started.", l);
+          } else {
+            var mi = (distM / 1609.344).toFixed(2);
+            out.textContent = "Currently " + mi + " mi (" + distM + " m) from delivery dock (geofence: " + radius + " m). Move closer or tap Stamp arrival manually.";
+          }
+        } else {
+          arrivalStamp = new Date();
+          departureStamp = null;
+          if (!running && baseMs === 0) { running = true; startStamp = Date.now(); }
+          if (l) { l.arrivedAt = arrivalStamp.toISOString(); saveData(); }
+          renderStamps(); render();
+          out.textContent = "GPS fix " + lat.toFixed(5) + ", " + lng.toFixed(5) + " (±" + acc + " m) — arrival stamped & clock started!";
+        }
+      }, function(err){
+        out.textContent = err && err.code === 1
+          ? "Location permission denied. Allow location for clockmyload.com in your phone settings and try again."
+          : "Couldn't get a GPS fix. Move where your phone has a clear signal and try again.";
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
   }
   $("clock-load").addEventListener("change", onClockLoadChange);
   $("clock-save").addEventListener("click", function(){
@@ -2039,7 +2511,7 @@
   $("profit-load").addEventListener("change", function(){
     var l = findLoad(this.value);
     if (!l) return;
-    $("pay").value = l.pay || ""; $("loaded").value = l.loaded || ""; $("deadhead").value = l.dead || "";
+    $("pay").value = l.pay || ""; $("loaded").value = l.loaded || l.routeMiles || ""; $("deadhead").value = l.dead || "";
     $("mpg").value = l.mpg || ""; $("diesel").value = l.diesel || "";
     calc();
     $("r-det").textContent = l.detOwed ? money(num(l.detOwed)) : "—";
@@ -2062,7 +2534,8 @@
       if (!d.inviteCode) { d.inviteCode = newInviteCode(); changed = true; }
       if (d.inviteStatus !== "accepted") { if (d.inviteStatus !== "pending") { d.inviteStatus = "pending"; changed = true; } }
     });
-    if (changed && session) lsSet(dataKey(session), data);
+    var a = currentAccount();
+    if (changed && a) lsSet(dataKey(a.email), data);
   }
   function carrierName(){
     var a = currentAccount();
@@ -2181,6 +2654,65 @@
   }
   function permLine(text, cls){ return el("div", "inv-perm" + (cls ? " " + cls : ""), text); }
 
+  function setInvAuthTab(which){
+    var create = which === "create";
+    if ($("inv-tab-create")) $("inv-tab-create").setAttribute("aria-selected", create ? "true" : "false");
+    if ($("inv-tab-signin")) $("inv-tab-signin").setAttribute("aria-selected", create ? "false" : "true");
+    if ($("inv-form-create")) $("inv-form-create").hidden = !create;
+    if ($("inv-form-signin")) $("inv-form-signin").hidden = create;
+    if ($("inv-create-msg")) setMsg($("inv-create-msg"), "", false);
+    if ($("inv-signin-msg")) setMsg($("inv-signin-msg"), "", false);
+  }
+  if ($("inv-tab-create")) $("inv-tab-create").addEventListener("click", function(){ setInvAuthTab("create"); });
+  if ($("inv-tab-signin")) $("inv-tab-signin").addEventListener("click", function(){ setInvAuthTab("signin"); });
+  if ($("inv-passkey-wrap")) $("inv-passkey-wrap").hidden = !passkeySupported();
+
+  async function completeInviteAndEnterWorkspace(inv, msgEl){
+    if (!inv || !sb || !cloudSession) return;
+    if (msgEl) setMsg(msgEl, "Linking your phone to " + inv.carrier + "…", true);
+    try {
+      var rpcRes = await sb.rpc("accept_driver_invite", { p_invite_code: inv.code });
+      if (rpcRes && rpcRes.error) {
+        if (msgEl) setMsg(msgEl, rpcRes.error.message || "Could not accept invite.", false);
+        return;
+      }
+      if (rpcRes && rpcRes.data && rpcRes.data.ok === false) {
+        if (msgEl) setMsg(msgEl, rpcRes.data.error || "Invite code could not be accepted.", false);
+        return;
+      }
+      lsDel(K_PENDING_INVITE);
+      saveDriverLink({
+        code: inv.code,
+        carrier: (rpcRes && rpcRes.data && rpcRes.data.company_name) || inv.carrier,
+        name: inv.name,
+        phone: inv.phone,
+        acceptedAt: new Date().toISOString(),
+        status: "accepted",
+        geoPermission: "unknown"
+      });
+      // Clean ?invite= from URL and enter Driver Workspace
+      try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+      $("invite-view").hidden = true;
+      refreshAll();
+      await syncFromCloud();
+      showPanel("loads");
+      window.scrollTo(0, 0);
+    } catch (e) {
+      if (msgEl) setMsg(msgEl, e && e.message ? e.message : "Could not link phone. Please try again.", false);
+    }
+  }
+
+  function refreshInviteAuthState(){
+    if (!invCurrent || $("invite-view").hidden) return;
+    var signedIn = !!(cloudSession && cloudSession.user);
+    if ($("inv-signedin-box")) $("inv-signedin-box").hidden = !signedIn;
+    if ($("inv-auth-box")) $("inv-auth-box").hidden = signedIn;
+    if (signedIn && $("inv-signedin-text")) {
+      var a = currentAccount();
+      $("inv-signedin-text").textContent = "Signed in as " + (a ? (a.name + " (" + a.email + ")") : cloudSession.user.email) + ". Tap below to accept this invite and open your Driver Workspace.";
+    }
+  }
+
   function showInviteView(){
     var raw = getInviteParam();
     if (raw === null) return false;
@@ -2204,14 +2736,137 @@
     $("inv-lede").appendChild(el("strong", null, inv.name));
     $("inv-lede").appendChild(document.createTextNode(" — "));
     $("inv-lede").appendChild(el("strong", null, inv.carrier));
-    $("inv-lede").appendChild(document.createTextNode(" invited you to link your phone to their ClockMyLoad account for load and dock clock alerts."));
+    $("inv-lede").appendChild(document.createTextNode(" invited you to link your phone to their ClockMyLoad account for assigned loads, turn-by-turn routes, and GPS dock clock alerts."));
     facts.appendChild(invFact("Invited by", inv.carrier));
     facts.appendChild(invFact("Driver", inv.name));
     if (inv.phone) facts.appendChild(invFact("Driver phone", inv.phone));
     facts.appendChild(invFact("Invite code", inv.code));
-    var link = findDriverLink(inv.code);
-    if (link) showDriverDock(link); else { $("inv-accept-block").hidden = false; $("inv-dock").hidden = true; }
+    if ($("inv-reg-name") && !$("inv-reg-name").value) $("inv-reg-name").value = inv.name || "";
+    if ($("inv-role-pill")) $("inv-role-pill").textContent = "Account type: Driver · Linked to " + inv.carrier;
+    if ($("inv-honest")) $("inv-honest").textContent = "Cloud-synced invite: create a Driver account or sign in (password or Passkey) to link your phone to " + inv.carrier + ", see your assigned loads, and sync dock arrival stamps automatically.";
+    $("inv-accept-block").hidden = false;
+    $("inv-dock").hidden = true;
+    refreshInviteAuthState();
     return true;
+  }
+
+  if ($("inv-link-signedin")) {
+    $("inv-link-signedin").addEventListener("click", function(){
+      if (!invCurrent) return;
+      completeInviteAndEnterWorkspace(invCurrent, $("inv-signedin-msg"));
+    });
+  }
+  if ($("inv-signout-switch")) {
+    $("inv-signout-switch").addEventListener("click", async function(){
+      if (sb) await sb.auth.signOut().catch(function(){});
+      cloudSession = null; cloudProfile = null; cloudPasskeyCount = 0; driverCarrierLinks = [];
+      refreshInviteAuthState();
+    });
+  }
+  if ($("inv-form-create")) {
+    $("inv-form-create").addEventListener("submit", async function(ev){
+      ev.preventDefault();
+      var msg = $("inv-create-msg");
+      setMsg(msg, "", false);
+      if (!sb) { setMsg(msg, "Cloud service is still loading. Please refresh and try again.", false); return; }
+      if (!invCurrent) return;
+      var name = $("inv-reg-name").value.trim() || invCurrent.name;
+      var email = $("inv-reg-email").value.trim().toLowerCase();
+      var pw = $("inv-reg-pass").value;
+      if (!name) { setMsg(msg, "Please enter your full name.", false); return; }
+      if (!validEmail(email)) { setMsg(msg, "Please enter a valid email.", false); return; }
+      if (pw.length < 6) { setMsg(msg, "Password must be at least 6 characters.", false); return; }
+      var btn = $("inv-create-btn");
+      if (btn) btn.disabled = true;
+      setMsg(msg, "Creating your Driver account…", true);
+      try {
+        lsSet(K_PENDING_INVITE, invCurrent.code);
+        var res = await sb.auth.signUp({
+          email: email,
+          password: pw,
+          options: {
+            emailRedirectTo: window.location.href,
+            data: {
+              full_name: name,
+              company_name: invCurrent.carrier || "",
+              account_type: "driver",
+              phone: invCurrent.phone || ""
+            }
+          }
+        });
+        if (res.error) { setMsg(msg, res.error.message, false); return; }
+        if (res.data && res.data.session) {
+          cloudSession = res.data.session;
+          await completeInviteAndEnterWorkspace(invCurrent, msg);
+        } else {
+          setInvAuthTab("signin");
+          if ($("inv-in-email")) $("inv-in-email").value = email;
+          setMsg($("inv-signin-msg"), "Driver account created! Check " + email + " (and spam) for the confirmation link, then sign in here to link your phone to " + invCurrent.carrier + ".", true);
+          if ($("inv-resend-btn")) $("inv-resend-btn").hidden = false;
+        }
+      } catch (e) {
+        setMsg(msg, e && e.message ? e.message : "Could not create account.", false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  if ($("inv-form-signin")) {
+    $("inv-form-signin").addEventListener("submit", async function(ev){
+      ev.preventDefault();
+      var msg = $("inv-signin-msg");
+      setMsg(msg, "", false);
+      if ($("inv-resend-btn")) $("inv-resend-btn").hidden = true;
+      if (!sb) { setMsg(msg, "Cloud service is still loading. Please refresh and try again.", false); return; }
+      if (!invCurrent) return;
+      var email = $("inv-in-email").value.trim().toLowerCase();
+      var pw = $("inv-in-pass").value;
+      if (!validEmail(email)) { setMsg(msg, "Please enter a valid email.", false); return; }
+      if (!pw) { setMsg(msg, "Please enter your password.", false); return; }
+      var btn = $("inv-signin-btn");
+      if (btn) btn.disabled = true;
+      setMsg(msg, "Signing in…", true);
+      try {
+        var res = await sb.auth.signInWithPassword({ email: email, password: pw });
+        if (res.error) {
+          var em = res.error.message || "Sign in failed.";
+          if (/confirm/i.test(em)) {
+            setMsg(msg, "Please confirm your email first — check your inbox (and spam) or tap Resend below.", false);
+            if ($("inv-resend-btn")) $("inv-resend-btn").hidden = false;
+          } else {
+            setMsg(msg, em, false);
+          }
+          return;
+        }
+        cloudSession = res.data.session;
+        await completeInviteAndEnterWorkspace(invCurrent, msg);
+      } catch (e) {
+        setMsg(msg, e && e.message ? e.message : "Sign in failed.", false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  }
+  if ($("inv-resend-btn")) {
+    $("inv-resend-btn").addEventListener("click", async function(){
+      var email = $("inv-in-email").value.trim().toLowerCase();
+      var msg = $("inv-signin-msg");
+      if (!validEmail(email)) { setMsg(msg, "Enter your email above first.", false); return; }
+      try {
+        var r = await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: window.location.href } });
+        if (r.error) setMsg(msg, r.error.message, false);
+        else setMsg(msg, "Confirmation email resent to " + email + ".", true);
+      } catch (e) {
+        setMsg(msg, "Could not resend confirmation email.", false);
+      }
+    });
+  }
+  if ($("inv-passkey-btn")) {
+    $("inv-passkey-btn").addEventListener("click", function(){
+      runPasskeySignIn($("inv-in-email").value.trim().toLowerCase(), $("inv-signin-msg"), $("inv-passkey-btn"), async function(){
+        if (invCurrent) await completeInviteAndEnterWorkspace(invCurrent, $("inv-signin-msg"));
+      });
+    });
   }
 
   function showDriverDock(link){
@@ -2381,8 +3036,12 @@
     sb.auth.getSession().then(function(res){
       if (res && res.data && res.data.session) {
         cloudSession = res.data.session;
-        refreshAll();
-        syncFromCloud();
+        if (getInviteParam() !== null) {
+          refreshInviteAuthState();
+        } else {
+          refreshAll();
+          syncFromCloud();
+        }
       }
     }).catch(function(){});
 
@@ -2395,8 +3054,12 @@
         cloudPasskeyCount = 0;
         refreshAll();
       } else if (nextId && nextId !== prevId) {
-        refreshAll();
-        syncFromCloud();
+        if (getInviteParam() !== null && !$("invite-view").hidden) {
+          refreshInviteAuthState();
+        } else {
+          refreshAll();
+          syncFromCloud();
+        }
       }
     });
   }
