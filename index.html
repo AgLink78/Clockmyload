@@ -435,6 +435,33 @@
   .route-maps-link{font-size:13.5px; font-weight:700; color:var(--amber-ink); text-decoration:underline}
   .driver-banner{margin-top:16px; background:var(--asphalt); color:var(--panel-ink); border:1.5px solid var(--amber); border-radius:16px; padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
   .driver-banner strong{color:var(--amber)}
+  .drv-link-card{margin-top:16px; background:var(--asphalt); color:var(--panel-ink); border:2px solid var(--amber); border-radius:18px; padding:18px 20px; display:grid; gap:10px}
+  .drv-link-card[hidden], .drv-alert-banner[hidden], .load-alert-toast[hidden]{display:none}
+  .drv-link-card h3{font-size:26px; font-weight:700; text-transform:uppercase; color:var(--amber)}
+  .drv-link-card p{color:var(--panel-muted); font-size:16px; margin:0}
+  .drv-link-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+  .drv-link-row input{flex:1 1 200px; min-width:0; font-family:"IBM Plex Mono",monospace; font-size:24px; letter-spacing:.18em; text-transform:uppercase; padding:10px 14px; border-radius:12px; border:1.5px solid #39424e; background:var(--asphalt2); color:var(--panel-ink)}
+  .drv-link-row .ws-btn{padding:12px 20px}
+  .drv-link-msg{font-weight:700; font-size:16px; min-height:1.2em}
+  .drv-link-msg.ok{color:#4fd1a1}
+  .drv-link-msg.bad{color:#f08a8a}
+  .drv-alert-banner{margin-top:16px; background:#3a2a06; color:#fff4dc; border:2px solid var(--amber); border-radius:18px; padding:16px 18px; display:grid; gap:10px; box-shadow:0 0 0 4px rgba(245,158,11,.18)}
+  .drv-alert-banner h3{font-size:26px; font-weight:700; text-transform:uppercase; color:var(--amber)}
+  .drv-alert-item{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:rgba(0,0,0,.25); border-radius:12px; padding:10px 14px}
+  .drv-alert-item strong{display:block; font-size:19px}
+  .drv-alert-item span{color:#f3dfb4; font-size:15px}
+  .drv-alert-actions{display:flex; flex-wrap:wrap; gap:8px}
+  .drv-alert-actions .ws-btn{color:#fff4dc; border-color:#8a6a2a; text-decoration:none}
+  .drv-alert-actions .ws-btn.primary{background:var(--amber); border-color:var(--amber); color:#1a1206}
+  .drv-alert-head-actions{display:flex; flex-wrap:wrap; gap:8px}
+  .drv-head-alerts{color:var(--panel-ink); border-color:#39424e}
+  .drv-code-note{margin-top:8px; font-size:14px; color:var(--panel-muted); display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center}
+  .drv-code-note code{font-family:"IBM Plex Mono",monospace; font-size:16px; letter-spacing:.12em; color:var(--amber); font-weight:700}
+  .load-btns .ws-btn.sms-alert{background:var(--amber); border-color:var(--amber); color:#1a1206; text-decoration:none}
+  .load-alert-toast{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:9999; width:min(560px, calc(100% - 24px)); background:var(--asphalt); color:var(--panel-ink); border:2px solid var(--amber); border-radius:16px; padding:14px 16px; display:grid; gap:10px; box-shadow:0 12px 40px rgba(0,0,0,.45)}
+  .load-alert-toast strong{color:var(--amber); font-size:18px}
+  .load-alert-toast .drv-alert-actions .ws-btn{color:var(--panel-ink); border-color:#39424e; text-decoration:none}
+  .load-alert-toast .drv-alert-actions .ws-btn.sms-alert{background:var(--amber); border-color:var(--amber); color:#1a1206}
   .clock-gps-box{margin-top:16px; padding:14px 16px; border-radius:14px; background:var(--asphalt2); border:1px solid #39424e; display:grid; gap:10px}
   .clock-gps-head{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px}
   .clock-gps-target{font-size:13.5px; color:var(--panel-muted); font-family:"IBM Plex Mono",monospace; word-break:break-word}
@@ -611,6 +638,23 @@
 
     <section class="app-panel" id="panel-loads" role="tabpanel">
       <div class="driver-banner" id="driver-carrier-banner" hidden></div>
+      <div class="drv-alert-banner" id="drv-load-alert" hidden role="alert" aria-live="assertive">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">
+          <h3 id="drv-load-alert-title">New Load Assigned!</h3>
+          <div class="drv-alert-head-actions"><button type="button" class="ws-btn small" id="drv-load-alert-dismiss">Dismiss</button></div>
+        </div>
+        <div id="drv-load-alert-list" style="display:grid;gap:8px"></div>
+      </div>
+      <div class="drv-link-card" id="drv-link-card" hidden>
+        <h3 id="drv-link-title">Link to Your Carrier</h3>
+        <p id="drv-link-help">Type the 8-character invite code from your carrier (shown on their invite, e.g. <strong>XX6TFXST</strong>), or paste the whole invite link, then tap <strong>Link Account</strong>.</p>
+        <form class="drv-link-row" id="drv-link-form" autocomplete="off">
+          <input id="drv-link-code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" maxlength="400" placeholder="XX6TFXST" aria-label="Carrier invite code" />
+          <button type="submit" class="ws-btn primary" id="drv-link-btn">Link Account</button>
+          <button type="button" class="ws-btn small drv-head-alerts" id="drv-enable-alerts" hidden>Enable Load Alerts</button>
+        </form>
+        <div class="drv-link-msg" id="drv-link-msg" role="status" aria-live="polite"></div>
+      </div>
       <div class="cal" aria-label="Booking calendar">
         <div class="cal-head">
           <h3 id="cal-title">This week</h3>
@@ -1154,7 +1198,8 @@
       truck: r.truck || "",
       alerts: r.alerts_enabled !== false,
       inviteCode: r.invite_code || newInviteCode(),
-      inviteStatus: r.invite_status || "pending"
+      inviteStatus: r.invite_status || "pending",
+      driverUserId: r.driver_user_id || ""
     };
   }
   function numOrNull(v){ var n = parseFloat(v); return isFinite(n) ? n : null; }
@@ -1295,22 +1340,15 @@
     updateSyncSubtitle();
   }
 
-  async function syncFromCloud(){
+  async function syncFromCloud(opts){
     if (!sb || !cloudSession || !cloudSession.user) return;
     var userId = cloudSession.user.id;
+    var background = !!(opts && opts.background);
     cloudSyncState = "syncing";
     updateSyncSubtitle();
     try {
       // Auto-accept any pending invite code saved before email confirmation
-      var pendingCode = lsGet(K_PENDING_INVITE, "");
-      if (pendingCode) {
-        try {
-          var accRes = await sb.rpc("accept_driver_invite", { p_invite_code: pendingCode });
-          if (accRes && !accRes.error && accRes.data && accRes.data.ok) {
-            lsDel(K_PENDING_INVITE);
-          }
-        } catch (e) {}
-      }
+      await acceptPendingInviteIfAny();
 
       var [profRes, drvRes, loadRes, pkRes, linkRes] = await Promise.all([
         sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
@@ -1331,6 +1369,7 @@
 
       if (isDriver()) {
         data.drivers = [];
+        // RLS returns every load assigned to this driver's linked carrier record(s) — no user_id filter.
         data.loads = remoteLoads;
         var aDrv = currentAccount();
         if (aDrv) lsSet(dataKey(aDrv.email), data);
@@ -1347,6 +1386,14 @@
       renderAccountUI();
       renderWorkspace();
       restoreProfit();
+      if (isDriver()) {
+        renderDriverLinkCard();
+        checkDriverNewLoads(false);
+        renderDriverAlertBanner();
+        startDriverLoadWatch();
+      } else {
+        stopDriverLoadWatch();
+      }
     } catch (e) {
       cloudSyncState = "offline";
       updateSyncSubtitle();
@@ -1998,6 +2045,7 @@
     var id = $("ld-id").value;
     var load = id ? findLoad(id) : null;
     var isNew = !load;
+    var prevDriverId = load ? (load.driverId || "") : "";
     if (!load) { load = { id: uid(), detMs: 0, detOwed: 0, createdAt: new Date().toISOString() }; }
     load.customer = customer;
     load.ref = $("ld-ref").value.trim();
@@ -2033,6 +2081,7 @@
     renderWorkspace();
     refreshClockLoads();
     if (isNew) notifyLoad("New load booked", customer + " · " + fmtDate(date) + " " + load.slot, load);
+    if (isCarrier() && load.driverId && (isNew || load.driverId !== prevDriverId)) showDriverTextPrompt(load);
   });
 
   function deleteLoad(id){
@@ -2111,6 +2160,7 @@
     });
     sorted.forEach(function(l){
       var card = el("article", "load");
+      card.id = "load-card-" + l.id;
       var main = el("div");
       main.appendChild(el("h4", null, l.customer + (l.ref ? " · #" + l.ref : "")));
       var route = [l.origin, l.dest].filter(Boolean).join(" → ");
@@ -2151,6 +2201,12 @@
       var clock = el("button", "ws-btn small" + (driver ? " primary" : ""), driver ? "Dock GPS / Clock" : "Clock this load"); clock.type = "button";
       clock.addEventListener("click", function(){ $("clock-load").value = l.id; onClockLoadChange(); showPanel("clock"); window.scrollTo(0, 0); });
       btns.appendChild(clock);
+      if (isCarrier() && drv) {
+        var txt = el("a", "ws-btn small sms-alert", "Text Driver Load Alert");
+        txt.href = driverLoadSmsHref(drv, l);
+        txt.setAttribute("aria-label", "Text " + drv.name + " a load alert for " + l.customer);
+        btns.appendChild(txt);
+      }
       if (!driver) {
         var edit = el("button", "ws-btn small", "Edit"); edit.type = "button";
         edit.addEventListener("click", function(){ openLoadForm(l); });
@@ -2592,6 +2648,8 @@
     while (left.firstChild) top.appendChild(left.firstChild);
     var accepted = d.inviteStatus === "accepted";
     top.appendChild(el("span", "drv-pill " + (accepted ? "accepted" : "pending"), accepted ? "Accepted" : "Invite pending"));
+    var acctLinked = !!d.driverUserId;
+    top.appendChild(el("span", "drv-pill " + (acctLinked ? "accepted" : "pending"), acctLinked ? "Account Linked" : "Not linked yet"));
     left.appendChild(top);
 
     var actions = el("div", "drv-actions");
@@ -2629,6 +2687,13 @@
     note.appendChild(document.createTextNode("Invite link: ")); note.appendChild(a);
     note.hidden = true;
     left.appendChild(note);
+    var codeNote = el("div", "drv-code-note");
+    codeNote.appendChild(document.createTextNode("Invite code:"));
+    codeNote.appendChild(el("code", null, d.inviteCode || ""));
+    codeNote.appendChild(document.createTextNode(acctLinked
+      ? "· Driver's login is linked — assigned loads show in their Driver Workspace."
+      : "· Driver's login is not linked yet — have them enter this code in “Link to Your Carrier” in their Driver Workspace."));
+    left.appendChild(codeNote);
   }
 
   /* ---------- Driver invite accept screen + Driver Dock View ---------- */
@@ -2781,6 +2846,7 @@
       setMsg(msg, "Creating your Driver account…", true);
       try {
         lsSet(K_PENDING_INVITE, invCurrent.code);
+        lsSet("cml_pending_invite", invCurrent.code);
         var res = await sb.auth.signUp({
           email: email,
           password: pw,
@@ -2790,7 +2856,8 @@
               full_name: name,
               company_name: invCurrent.carrier || "",
               account_type: "driver",
-              phone: invCurrent.phone || ""
+              phone: invCurrent.phone || "",
+              pending_invite_code: invCurrent.code
             }
           }
         });
@@ -3012,6 +3079,254 @@
     try { new Notification("ClockMyLoad driver alert", { body: "Alerts are working on this phone.", tag: "cml-driver-test" }); } catch (e) {}
   });
 
+
+  /* ---------- Driver linking by invite code + load-assigned alerts ---------- */
+  var driverAlertQueue = [];
+  var driverWatchChannel = null;
+  var driverWatchTimer = null;
+  var driverWatchUser = null;
+  var driverSyncInFlight = null;
+
+  function normalizeInviteCode(raw){
+    var s = String(raw || "").trim();
+    var m = s.match(/[?&]invite=([^&#\s]+)/);
+    if (m) {
+      var inv = parseInvite(decodeURIComponent(m[1]));
+      if (inv && inv.code) return String(inv.code).toUpperCase();
+    }
+    s = s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    return s;
+  }
+  function getPendingInvite(){
+    var v = lsGet(K_PENDING_INVITE, "") || lsGet("cml_pending_invite", "");
+    if (!v && cloudSession && cloudSession.user && cloudSession.user.user_metadata) {
+      v = cloudSession.user.user_metadata.pending_invite_code || "";
+    }
+    return v ? String(v) : "";
+  }
+  function clearPendingInvite(){
+    lsDel(K_PENDING_INVITE);
+    lsDel("cml_pending_invite");
+    if (sb && cloudSession && cloudSession.user && cloudSession.user.user_metadata && cloudSession.user.user_metadata.pending_invite_code) {
+      try { sb.auth.updateUser({ data: { pending_invite_code: null } }).catch(function(){}); } catch (e) {}
+    }
+  }
+  async function acceptPendingInviteIfAny(){
+    var code = getPendingInvite();
+    if (!code || !sb || !cloudSession) return null;
+    try {
+      var res = await sb.rpc("accept_driver_invite", { p_invite_code: normalizeInviteCode(code) });
+      if (res && !res.error && res.data) {
+        if (res.data.ok) {
+          clearPendingInvite();
+          driverLinkFlash = "Linked to " + (res.data.company_name || res.data.carrier_name || "your carrier") + "!";
+          return res.data;
+        }
+        // Permanent failures: stop retrying a bad/claimed code.
+        if (/not found|another account/i.test(res.data.error || "")) clearPendingInvite();
+      }
+    } catch (e) {}
+    return null;
+  }
+  var driverLinkFlash = "";
+
+  function setDriverLinkMsg(text, kind){
+    var m = $("drv-link-msg");
+    if (!m) return;
+    m.textContent = text || "";
+    m.className = "drv-link-msg" + (kind ? " " + kind : "");
+  }
+
+  function renderDriverLinkCard(){
+    var card = $("drv-link-card");
+    if (!card) return;
+    var driver = isDriver() && !!currentAccount();
+    card.hidden = !driver;
+    var alertBox = $("drv-load-alert");
+    if (!driver && alertBox) alertBox.hidden = true;
+    if (!driver) return;
+    var linked = driverCarrierLinks.length > 0;
+    $("drv-link-title").textContent = linked ? "Link to Another Carrier" : "Link to Your Carrier";
+    var eb = $("drv-enable-alerts");
+    if (eb) {
+      var st = alertsState();
+      eb.hidden = st !== "default";
+    }
+    if (driverLinkFlash) { setDriverLinkMsg(driverLinkFlash, "ok"); driverLinkFlash = ""; }
+  }
+
+  if ($("drv-link-form")) {
+    $("drv-link-form").addEventListener("submit", async function(ev){
+      ev.preventDefault();
+      if (!sb || !cloudSession) { setDriverLinkMsg("Please sign in first.", "bad"); return; }
+      var code = normalizeInviteCode($("drv-link-code").value);
+      if (code.length < 6) { setDriverLinkMsg("Enter the 8-character invite code from your carrier (e.g. XX6TFXST).", "bad"); return; }
+      var btn = $("drv-link-btn");
+      btn.disabled = true;
+      setDriverLinkMsg("Linking…", "");
+      try {
+        var res = await sb.rpc("accept_driver_invite", { p_invite_code: code });
+        if (res.error) { setDriverLinkMsg(res.error.message || "Could not link. Please try again.", "bad"); return; }
+        if (!res.data || res.data.ok === false) { setDriverLinkMsg((res.data && res.data.error) || "Invite code could not be accepted. Check the code with your carrier.", "bad"); return; }
+        clearPendingInvite();
+        $("drv-link-code").value = "";
+        var cname = res.data.company_name || res.data.carrier_name || "your carrier";
+        await syncFromCloud();
+        setDriverLinkMsg("Linked to " + cname + "!" + (data.loads.length ? " " + data.loads.length + " assigned load" + (data.loads.length === 1 ? "" : "s") + " loaded below." : " Assigned loads will appear below as soon as your carrier assigns them."), "ok");
+        showPanel("loads");
+      } catch (e) {
+        setDriverLinkMsg(e && e.message ? e.message : "Could not link. Please check your connection.", "bad");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+  if ($("drv-enable-alerts")) {
+    $("drv-enable-alerts").addEventListener("click", function(){
+      if (!("Notification" in window)) { $("drv-enable-alerts").hidden = true; return; }
+      var done = function(){ renderDriverLinkCard(); renderAlertsStatus(); };
+      try {
+        var p = Notification.requestPermission(done);
+        if (p && p.then) p.then(done);
+      } catch (e) { done(); }
+    });
+  }
+
+  /* ---- Seen-load tracking + alert banner ---- */
+  function seenKey(){ var a = currentAccount(); return "cml_seen_driver_loads:" + (a ? a.id : "anon"); }
+  function getSeenLoads(){ var v = lsGet(seenKey(), null); return Array.isArray(v) ? v : null; }
+  function saveSeenLoads(arr){ lsSet(seenKey(), arr.slice(-500)); }
+
+  function assignedToMe(l){
+    if (!l) return false;
+    var a = currentAccount();
+    if (a && l.userId && l.userId === a.id) return false;
+    if (!l.driverId) return false;
+    if (!driverCarrierLinks.length) return true;
+    for (var i = 0; i < driverCarrierLinks.length; i++) if (driverCarrierLinks[i].id === l.driverId) return true;
+    return false;
+  }
+
+  function checkDriverNewLoads(baselineIfFirst){
+    if (!isDriver() || !currentAccount()) return;
+    var seen = getSeenLoads();
+    var ids = data.loads.map(function(l){ return l.id; });
+    if (seen === null && baselineIfFirst) {
+      // First time on this device: remember current loads without alerting.
+      saveSeenLoads(ids);
+      return;
+    }
+    seen = seen || [];
+    var fresh = data.loads.filter(function(l){ return seen.indexOf(l.id) < 0 && assignedToMe(l); });
+    // Keep seen list = everything currently visible plus previously seen (so reassignment later re-alerts only if removed then re-added)
+    var merged = seen.slice();
+    ids.forEach(function(id){ if (merged.indexOf(id) < 0) merged.push(id); });
+    saveSeenLoads(merged);
+    if (!fresh.length) return;
+    fresh.forEach(function(l){
+      if (!driverAlertQueue.some(function(x){ return x.id === l.id; })) driverAlertQueue.push(l);
+      var body = [fmtDate(l.date) + " " + l.slot, [l.origin, l.dest].filter(Boolean).join(" → "), l.routeMiles > 0 ? l.routeMiles + " mi" : ""].filter(Boolean).join(" · ");
+      if (alertsState() === "granted") {
+        try { new Notification("New Load Assigned! " + l.customer, { body: body, tag: "cml-load-" + l.id }); } catch (e) {}
+      }
+    });
+    renderDriverAlertBanner();
+  }
+
+  function renderDriverAlertBanner(){
+    var box = $("drv-load-alert");
+    if (!box) return;
+    driverAlertQueue = driverAlertQueue.filter(function(q){ return !!findLoad(q.id); }).map(function(q){ return findLoad(q.id); });
+    if (!isDriver() || !driverAlertQueue.length) { box.hidden = true; return; }
+    box.hidden = false;
+    $("drv-load-alert-title").textContent = driverAlertQueue.length > 1 ? driverAlertQueue.length + " New Loads Assigned!" : "New Load Assigned!";
+    var list = $("drv-load-alert-list");
+    list.innerHTML = "";
+    driverAlertQueue.forEach(function(l){
+      var item = el("div", "drv-alert-item");
+      var txt = el("div");
+      txt.appendChild(el("strong", null, l.customer + (l.ref ? " · #" + l.ref : "")));
+      var miles = l.routeMiles > 0 ? l.routeMiles.toLocaleString("en-US") + " mi" : "";
+      txt.appendChild(el("span", null, [[l.origin, l.dest].filter(Boolean).join(" → "), fmtDate(l.date) + " · " + (l.slot === "PM" ? "Afternoon" : "Morning"), miles].filter(Boolean).join(" · ")));
+      item.appendChild(txt);
+      var acts = el("div", "drv-alert-actions");
+      var view = el("button", "ws-btn small primary", "View Load"); view.type = "button";
+      view.addEventListener("click", (function(id){ return function(){
+        showPanel("loads");
+        var card = $("load-card-" + id);
+        if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.style.outline = "3px solid var(--amber)"; setTimeout(function(){ card.style.outline = ""; }, 4000); }
+      }; })(l.id));
+      acts.appendChild(view);
+      item.appendChild(acts);
+      list.appendChild(item);
+    });
+  }
+  if ($("drv-load-alert-dismiss")) {
+    $("drv-load-alert-dismiss").addEventListener("click", function(){ driverAlertQueue = []; renderDriverAlertBanner(); });
+  }
+
+  /* ---- Realtime + polling watch ---- */
+  function driverPollOnce(){
+    if (!isDriver() || !cloudSession || document.visibilityState === "hidden") return;
+    syncFromCloud({ background: true });
+  }
+  function startDriverLoadWatch(){
+    if (!sb || !cloudSession || !cloudSession.user || !isDriver()) { stopDriverLoadWatch(); return; }
+    var uidNow = cloudSession.user.id;
+    if (driverWatchUser === uidNow && driverWatchTimer) return;
+    stopDriverLoadWatch();
+    driverWatchUser = uidNow;
+    try {
+      driverWatchChannel = sb.channel("cml-driver-loads-" + uidNow)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "loads" }, function(){ syncFromCloud({ background: true }); })
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "loads" }, function(){ syncFromCloud({ background: true }); })
+        .subscribe();
+    } catch (e) { driverWatchChannel = null; }
+    driverWatchTimer = setInterval(driverPollOnce, 20000);
+  }
+  function stopDriverLoadWatch(){
+    if (driverWatchTimer) { clearInterval(driverWatchTimer); driverWatchTimer = null; }
+    if (driverWatchChannel && sb) { try { sb.removeChannel(driverWatchChannel); } catch (e) {} }
+    driverWatchChannel = null;
+    driverWatchUser = null;
+    driverAlertQueue = [];
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible" && isDriver() && cloudSession) syncFromCloud({ background: true });
+  });
+  window.addEventListener("focus", function(){
+    if (isDriver() && cloudSession) syncFromCloud({ background: true });
+  });
+
+  /* ---- Carrier: 1-tap Text Driver Load Alert ---- */
+  function driverLoadAlertText(l){
+    var miles = l.routeMiles > 0 ? l.routeMiles.toLocaleString("en-US") : (num(l.loaded) + num(l.dead) > 0 ? (num(l.loaded) + num(l.dead)).toLocaleString("en-US") : "?");
+    var dateTxt = fmtDate(l.date) + " " + (l.slot === "PM" ? "PM" : "AM");
+    return "New ClockMyLoad load assigned: " + (l.customer || "Load") + " on " + dateTxt + ". Pickup: " + (l.pickupAddress || l.origin || "TBD") + " -> Delivery: " + (l.deliveryAddress || l.dest || "TBD") + " (" + miles + " mi). Open ClockMyLoad to view route & dock clock: https://clockmyload.com";
+  }
+  function driverLoadSmsHref(d, l){
+    return "sms:" + cleanPhone(d && d.phone) + "?&body=" + encodeURIComponent(driverLoadAlertText(l)).replace(/'/g, "%27");
+  }
+  function showDriverTextPrompt(l){
+    var d = l && l.driverId && findDriver(l.driverId);
+    var toast = $("load-alert-toast");
+    if (!d || !toast) return;
+    toast.innerHTML = "";
+    toast.appendChild(el("strong", null, "Load saved & assigned to " + d.name));
+    toast.appendChild(el("div", null, "Let " + d.name + " know right now with a 1-tap text:"));
+    var acts = el("div", "drv-alert-actions");
+    var sms = el("a", "ws-btn small sms-alert", "Text Driver Load Alert");
+    sms.href = driverLoadSmsHref(d, l);
+    acts.appendChild(sms);
+    var close = el("button", "ws-btn small", "Close"); close.type = "button";
+    close.addEventListener("click", function(){ toast.hidden = true; });
+    acts.appendChild(close);
+    toast.appendChild(acts);
+    toast.hidden = false;
+    clearTimeout(showDriverTextPrompt._t);
+    showDriverTextPrompt._t = setTimeout(function(){ toast.hidden = true; }, 60000);
+  }
+
   function renderWorkspace(){ renderCalendar(); renderLoads(); renderDrivers(); renderBols(); refreshProfitLoads(); refreshClockLoads(); }
   function refreshAll(){
     var a = currentAccount();
@@ -3025,6 +3340,7 @@
       restoreProfit();
       $("r-det").textContent = "—";
       renderAlertsStatus();
+      renderDriverLinkCard();
       showPanel(activePanel);
     }
   }
@@ -3050,6 +3366,8 @@
       var nextId = sess && sess.user ? sess.user.id : null;
       cloudSession = sess || null;
       if (event === "SIGNED_OUT") {
+        stopDriverLoadWatch();
+        driverCarrierLinks = [];
         cloudProfile = null;
         cloudPasskeyCount = 0;
         refreshAll();
@@ -3138,5 +3456,6 @@
   }
 })();
 </script>
+<div class="load-alert-toast" id="load-alert-toast" hidden role="status" aria-live="polite"></div>
 </body>
 </html>
