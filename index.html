@@ -421,7 +421,15 @@
   .inv-h{margin-top:22px; font-size:22px; font-weight:600; text-transform:uppercase}
   .inv-card .honest{margin-top:20px}
   .inv-error{border-color:var(--red)}
+  .pk-divider{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  .pk-divider::before,.pk-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  .pk-btn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);font-weight:600;font-size:15px}
+  .pk-btn:hover{border-color:var(--amber)}
+  .pk-btn:disabled{opacity:.6;cursor:wait}
+  .form-msg.ok{color:var(--green)}
+  .ws-btn.passkey-ok{border-color:var(--green);color:var(--green)}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
@@ -560,6 +568,7 @@
           <small id="ws-who-sub"></small>
         </div>
         <div class="ws-actions">
+          <button type="button" class="ws-btn" id="add-passkey-btn" title="Enable Face ID, Touch ID, or device PIN sign-in">Add Passkey</button>
           <button type="button" class="ws-btn primary" id="add-load-btn">+ Add load</button>
         </div>
       </div>
@@ -804,14 +813,24 @@
 
     <form id="form-signin" novalidate hidden>
       <div class="form-grid">
-        <div class="f full"><label for="in-email">Email</label><input id="in-email" type="email" autocomplete="email" maxlength="120" required /></div>
+        <div class="f full"><label for="in-email">Email</label><input id="in-email" type="email" autocomplete="email webauthn" maxlength="120" required /></div>
         <div class="f full"><label for="in-pass">Password</label><input id="in-pass" type="password" autocomplete="current-password" required /></div>
       </div>
       <p class="form-msg" id="signin-msg" role="alert"></p>
-      <div class="modal-actions"><button type="submit" class="ws-btn primary">Sign in</button></div>
+      <div class="modal-actions">
+        <button type="button" class="ws-btn small" id="resend-confirm-btn" hidden>Resend confirmation email</button>
+        <button type="submit" class="ws-btn primary" id="signin-submit-btn">Sign in</button>
+      </div>
+      <div id="passkey-signin-wrap">
+        <div class="pk-divider">or</div>
+        <button type="button" class="pk-btn" id="passkey-signin-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg>
+          <span>Sign in with Passkey (Face ID / Touch ID)</span>
+        </button>
+      </div>
     </form>
 
-    <p class="beta-note">Beta preview: accounts and your loads are saved on this device/browser only. They won’t sync to other devices until a secure backend is connected.</p>
+    <p class="beta-note">Cloud-synced account: sign up once and sign in from Safari, your Home Screen app icon, or any phone using your password or Passkey (Face ID / Touch ID).</p>
   </div>
 </dialog>
 
@@ -885,8 +904,60 @@
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
 
-  /* ---------- Storage helpers ---------- */
-  var K_ACCOUNTS = "cml_accounts_v1", K_SESSION = "cml_session_v1";
+  /* ---------- Supabase Cloud Client & Passkey (WebAuthn) Helpers ---------- */
+  var SUPABASE_URL = "https://egsobvaxpzkwqyauteqa.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_P6njJEw82oER6EribtE88w_1mIDa8yv";
+  var PASSKEY_FN_URL = SUPABASE_URL + "/functions/v1/passkey-auth";
+  var sb = (window.supabase && typeof window.supabase.createClient === "function")
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
+
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function isUuid(v){ return typeof v === "string" && UUID_RE.test(v); }
+  function newUuid(){
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c){
+      var r = Math.random() * 16 | 0, v = c === "x" ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  function b64uToBuf(str){
+    var s = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bufToB64u(buf){
+    var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function passkeySupported(){
+    return !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === "function");
+  }
+  function guessDeviceName(){
+    var ua = navigator.userAgent || "";
+    if (/iPhone/.test(ua)) return "iPhone";
+    if (/iPad/.test(ua)) return "iPad";
+    if (/Android/.test(ua)) return "Android phone";
+    if (/Macintosh/.test(ua)) return "Mac";
+    if (/Windows/.test(ua)) return "Windows PC";
+    return "This device";
+  }
+  async function callPasskeyFn(body, accessToken){
+    var headers = { "Content-Type": "application/json", "apikey": SUPABASE_KEY };
+    if (accessToken) headers["Authorization"] = "Bearer " + accessToken;
+    var res = await fetch(PASSKEY_FN_URL, { method: "POST", headers: headers, body: JSON.stringify(body) });
+    var json = await res.json().catch(function(){ return {}; });
+    if (!res.ok || json.error) throw new Error(json.error || ("Passkey server returned HTTP " + res.status));
+    return json;
+  }
+
+  /* ---------- Storage & Cloud Sync helpers ---------- */
   function lsGet(k, fallback){
     try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }
     catch (e) { return fallback; }
@@ -899,24 +970,217 @@
   function dataKey(email){ return "cml_data_v1:user:" + email; }
   function emptyData(){ return { loads: [], drivers: [], profit: null }; }
 
-  var session = lsGet(K_SESSION, null); // email or null
-  var accounts = lsGet(K_ACCOUNTS, {});
-  if (session && !accounts[session]) session = null;
+  var cloudSession = null; // Supabase Session
+  var cloudProfile = null; // { id, full_name, company_name, email, account_type, phone, profit_settings }
+  var cloudPasskeyCount = 0;
+  var cloudSyncTimer = null;
+  var cloudSyncState = "idle"; // idle | syncing | synced | offline
   var data = emptyData();
 
-  function currentAccount(){ return session && accounts[session] ? accounts[session] : null; }
+  function currentAccount(){
+    if (!cloudSession || !cloudSession.user) return null;
+    var u = cloudSession.user;
+    var m = u.user_metadata || {};
+    var p = cloudProfile || {};
+    return {
+      id: u.id,
+      email: (u.email || p.email || "").toLowerCase(),
+      name: p.full_name || m.full_name || (u.email ? u.email.split("@")[0] : "Driver"),
+      company: p.company_name || m.company_name || "",
+      accountType: (p.account_type || m.account_type) === "shipper" ? "shipper" : "carrier",
+      phone: p.phone || m.phone || ""
+    };
+  }
   function isCarrier(){ var a = currentAccount(); return !!a && a.accountType === "carrier"; }
   function loadData(){
-    var d = lsGet(dataKey(session), null) || emptyData();
+    var a = currentAccount();
+    var d = (a ? lsGet(dataKey(a.email), null) : null) || emptyData();
     d.loads = Array.isArray(d.loads) ? d.loads : [];
     d.drivers = Array.isArray(d.drivers) ? d.drivers : [];
     data = d;
     ensureInviteFields();
   }
   function saveData(){
-    if (!lsSet(dataKey(session), data)) alert("Couldn't save — this browser's storage is full or blocked. Try removing a BOL photo.");
+    var a = currentAccount();
+    if (!a) return;
+    if (!lsSet(dataKey(a.email), data)) alert("Couldn't cache locally — browser storage may be full. Cloud sync will still run.");
+    scheduleCloudSync();
   }
-  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function uid(){ return newUuid(); }
+
+  function updateSyncSubtitle(){
+    var a = currentAccount();
+    if (!a) return;
+    var sub = $("ws-who-sub");
+    if (!sub) return;
+    var badge = cloudSyncState === "syncing" ? "Syncing to cloud…"
+      : cloudSyncState === "offline" ? "Saved locally (offline — will sync when online)"
+      : "Cloud synced across devices";
+    sub.textContent = typeLabel(a.accountType) + " account · " + a.email + " · " + badge;
+  }
+
+  function scheduleCloudSync(){
+    if (!sb || !cloudSession || !cloudSession.user) return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncState = "syncing";
+    updateSyncSubtitle();
+    cloudSyncTimer = setTimeout(function(){ pushDataToCloud(); }, 450);
+  }
+
+  function mapDriverToRow(d, userId){
+    if (!isUuid(d.id)) d.id = newUuid();
+    if (!d.inviteCode) d.inviteCode = newInviteCode();
+    return {
+      id: d.id,
+      carrier_id: userId,
+      name: d.name || "Driver",
+      phone: d.phone || "",
+      truck: d.truck || null,
+      invite_code: d.inviteCode,
+      invite_status: d.inviteStatus === "accepted" ? "accepted" : (d.inviteStatus === "sent" ? "sent" : "pending"),
+      alerts_enabled: d.alerts !== false
+    };
+  }
+  function mapRowToDriver(r){
+    return {
+      id: r.id,
+      name: r.name || "Driver",
+      phone: r.phone || "",
+      truck: r.truck || "",
+      alerts: r.alerts_enabled !== false,
+      inviteCode: r.invite_code || newInviteCode(),
+      inviteStatus: r.invite_status || "pending"
+    };
+  }
+  function mapLoadToRow(l, userId){
+    if (!isUuid(l.id)) l.id = newUuid();
+    var drvId = isUuid(l.driverId) ? l.driverId : null;
+    return {
+      id: l.id,
+      user_id: userId,
+      title: l.customer || "",
+      ref: l.ref || null,
+      load_date: l.date || null,
+      slot: l.slot === "PM" ? "PM" : "AM",
+      load_type: l.type === "Delivery" ? "Delivery" : "Pickup",
+      origin: l.origin || null,
+      destination: l.dest || null,
+      rate: num(l.pay),
+      driver_id: drvId,
+      shipper_contact: l.shipperContact || null,
+      shipper_phone: l.shipperPhone || null,
+      gate: l.gate || null,
+      bol_number: l.bol || null,
+      detention_ms: Math.round(num(l.detMs)),
+      detention_owed: num(l.detOwed),
+      bol_data_url: l.bolFile || null,
+      bol_file_name: l.bolFileName || null,
+      bol_file_type: l.bolFileType || null,
+      notes: l.notes || null,
+      extra: {
+        loaded: num(l.loaded),
+        dead: num(l.dead),
+        mpg: num(l.mpg),
+        diesel: num(l.diesel),
+        stamps: Array.isArray(l.stamps) ? l.stamps : []
+      },
+      updated_at: new Date().toISOString()
+    };
+  }
+  function mapRowToLoad(r){
+    var ex = r.extra || {};
+    return {
+      id: r.id,
+      customer: r.title || "",
+      ref: r.ref || "",
+      date: r.load_date || ymd(new Date()),
+      slot: r.slot === "PM" ? "PM" : "AM",
+      type: r.load_type === "Delivery" ? "Delivery" : "Pickup",
+      origin: r.origin || "",
+      dest: r.destination || "",
+      pay: num(r.rate),
+      loaded: num(ex.loaded),
+      dead: num(ex.dead),
+      mpg: num(ex.mpg),
+      diesel: num(ex.diesel),
+      driverId: r.driver_id || "",
+      shipperContact: r.shipper_contact || "",
+      shipperPhone: r.shipper_phone || "",
+      gate: r.gate || "",
+      bol: r.bol_number || "",
+      notes: r.notes || "",
+      detMs: num(r.detention_ms),
+      detOwed: num(r.detention_owed),
+      stamps: Array.isArray(ex.stamps) ? ex.stamps : [],
+      bolFile: r.bol_data_url || "",
+      bolFileName: r.bol_file_name || "",
+      bolFileType: r.bol_file_type || "",
+      createdAt: r.created_at || new Date().toISOString()
+    };
+  }
+
+  async function pushDataToCloud(){
+    if (!sb || !cloudSession || !cloudSession.user) return;
+    var userId = cloudSession.user.id;
+    try {
+      if (data.drivers.length > 0) {
+        var drvRows = data.drivers.map(function(d){ return mapDriverToRow(d, userId); });
+        await sb.from("linked_drivers").upsert(drvRows, { onConflict: "id" });
+      }
+      if (data.loads.length > 0) {
+        var loadRows = data.loads.map(function(l){ return mapLoadToRow(l, userId); });
+        await sb.from("loads").upsert(loadRows, { onConflict: "id" });
+      }
+      if (data.profit) {
+        await sb.from("profiles").update({ profit_settings: data.profit, updated_at: new Date().toISOString() }).eq("id", userId);
+      }
+      cloudSyncState = "synced";
+    } catch (e) {
+      cloudSyncState = "offline";
+    }
+    updateSyncSubtitle();
+  }
+
+  async function syncFromCloud(){
+    if (!sb || !cloudSession || !cloudSession.user) return;
+    var userId = cloudSession.user.id;
+    cloudSyncState = "syncing";
+    updateSyncSubtitle();
+    try {
+      var [profRes, drvRes, loadRes, pkRes] = await Promise.all([
+        sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
+        sb.from("linked_drivers").select("*").eq("carrier_id", userId).order("created_at", { ascending: true }),
+        sb.from("loads").select("*").eq("user_id", userId).order("load_date", { ascending: true }),
+        sb.from("passkey_credentials").select("id").eq("user_id", userId)
+      ]);
+      if (profRes && profRes.data) cloudProfile = profRes.data;
+      cloudPasskeyCount = (pkRes && Array.isArray(pkRes.data)) ? pkRes.data.length : 0;
+
+      var remoteDrivers = (drvRes && Array.isArray(drvRes.data)) ? drvRes.data.map(mapRowToDriver) : [];
+      var remoteLoads = (loadRes && Array.isArray(loadRes.data)) ? loadRes.data.map(mapRowToLoad) : [];
+      var remoteProfit = (cloudProfile && cloudProfile.profit_settings && Object.keys(cloudProfile.profit_settings).length > 0)
+        ? cloudProfile.profit_settings
+        : null;
+
+      // If cloud has data, use it; if cloud is empty and local cache had pre-cloud items, push them up!
+      if (remoteDrivers.length > 0 || remoteLoads.length > 0 || remoteProfit) {
+        data.drivers = remoteDrivers;
+        data.loads = remoteLoads;
+        if (remoteProfit) data.profit = remoteProfit;
+        var a = currentAccount();
+        if (a) lsSet(dataKey(a.email), data);
+      } else if (data.drivers.length > 0 || data.loads.length > 0) {
+        await pushDataToCloud();
+      }
+      cloudSyncState = "synced";
+      renderAccountUI();
+      renderWorkspace();
+      restoreProfit();
+    } catch (e) {
+      cloudSyncState = "offline";
+      updateSyncSubtitle();
+    }
+  }
   function num(v){ var n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; }
   function money(n){ return "$" + n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2}); }
   function pad(n){ return (n < 10 ? "0" : "") + n; }
@@ -983,46 +1247,242 @@
   updateCompanyLabel();
 
 
-  $("form-create").addEventListener("submit", function(ev){
+  if ($("passkey-signin-wrap")) $("passkey-signin-wrap").hidden = !passkeySupported();
+
+  function setMsg(elMsg, text, isOk){
+    elMsg.textContent = text || "";
+    elMsg.classList.toggle("ok", !!isOk);
+  }
+
+  $("form-create").addEventListener("submit", async function(ev){
     ev.preventDefault();
     var msg = $("create-msg");
+    setMsg(msg, "", false);
+    if (!sb) { setMsg(msg, "Cloud service is still loading. Please refresh and try again.", false); return; }
     var name = $("reg-name").value.trim();
     var company = $("reg-company").value.trim();
     var email = $("reg-email").value.trim().toLowerCase();
     var pw = $("reg-pass").value;
     var t = document.querySelector('input[name="acct-type"]:checked');
     var type = t && t.value === "shipper" ? "shipper" : "carrier";
-    if (!name) { msg.textContent = "Please enter your full name."; return; }
-    if (!validEmail(email)) { msg.textContent = "Please enter a valid email."; return; }
-    if (pw.length < 6) { msg.textContent = "Password must be at least 6 characters."; return; }
-    if (accounts[email]) { msg.textContent = "An account with that email already exists on this device. Try signing in."; return; }
-    accounts[email] = { name: name, company: company, email: email, accountType: type, passHash: hashPw(email, pw), createdAt: new Date().toISOString() };
-    if (!lsSet(K_ACCOUNTS, accounts)) { delete accounts[email]; msg.textContent = "Couldn't save the account in this browser."; return; }
-    session = email; lsSet(K_SESSION, session);
-    $("form-create").reset(); updateCompanyLabel();
-    closeModal("auth-modal");
-    refreshAll();
-    showPanel("loads");
-    window.scrollTo(0, 0);
+    if (!name) { setMsg(msg, "Please enter your full name.", false); return; }
+    if (!validEmail(email)) { setMsg(msg, "Please enter a valid email.", false); return; }
+    if (pw.length < 6) { setMsg(msg, "Password must be at least 6 characters.", false); return; }
+
+    var btn = $("form-create").querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    setMsg(msg, "Creating cloud account…", true);
+    try {
+      var res = await sb.auth.signUp({
+        email: email,
+        password: pw,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: { full_name: name, company_name: company, account_type: type }
+        }
+      });
+      if (res.error) { setMsg(msg, res.error.message, false); return; }
+      if (res.data && res.data.session) {
+        cloudSession = res.data.session;
+        $("form-create").reset(); updateCompanyLabel();
+        closeModal("auth-modal");
+        refreshAll();
+        await syncFromCloud();
+        showPanel("loads");
+        window.scrollTo(0, 0);
+      } else {
+        $("form-create").reset(); updateCompanyLabel();
+        setAuthTab("signin");
+        $("in-email").value = email;
+        setMsg($("signin-msg"), "Account created! Check " + email + " (and spam) for the confirmation link, then sign in from Safari or your Home Screen icon.", true);
+        if ($("resend-confirm-btn")) $("resend-confirm-btn").hidden = false;
+      }
+    } catch (e) {
+      setMsg(msg, e && e.message ? e.message : "Could not create account. Please check your connection.", false);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 
-  $("form-signin").addEventListener("submit", function(ev){
+  $("form-signin").addEventListener("submit", async function(ev){
     ev.preventDefault();
     var msg = $("signin-msg");
+    setMsg(msg, "", false);
+    if ($("resend-confirm-btn")) $("resend-confirm-btn").hidden = true;
+    if (!sb) { setMsg(msg, "Cloud service is still loading. Please refresh and try again.", false); return; }
     var email = $("in-email").value.trim().toLowerCase();
     var pw = $("in-pass").value;
-    var acct = accounts[email];
-    if (!acct || acct.passHash !== hashPw(email, pw)) { msg.textContent = "Email or password doesn't match an account on this device."; return; }
-    session = email; lsSet(K_SESSION, session);
-    $("form-signin").reset();
-    closeModal("auth-modal");
-    refreshAll();
-    showPanel("loads");
-    window.scrollTo(0, 0);
+    if (!validEmail(email)) { setMsg(msg, "Please enter a valid email.", false); return; }
+    if (!pw) { setMsg(msg, "Please enter your password.", false); return; }
+
+    var btn = $("signin-submit-btn");
+    if (btn) btn.disabled = true;
+    setMsg(msg, "Signing in…", true);
+    try {
+      var res = await sb.auth.signInWithPassword({ email: email, password: pw });
+      if (res.error) {
+        var em = res.error.message || "Sign in failed.";
+        if (/confirm/i.test(em)) {
+          setMsg(msg, "Please confirm your email first — check your inbox (and spam) or tap Resend below.", false);
+          if ($("resend-confirm-btn")) $("resend-confirm-btn").hidden = false;
+        } else {
+          setMsg(msg, em, false);
+        }
+        return;
+      }
+      cloudSession = res.data.session;
+      $("form-signin").reset();
+      closeModal("auth-modal");
+      refreshAll();
+      await syncFromCloud();
+      showPanel("loads");
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setMsg(msg, e && e.message ? e.message : "Could not sign in right now.", false);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 
-  $("nav-signout").addEventListener("click", function(){
-    session = null; lsDel(K_SESSION);
+  if ($("resend-confirm-btn")) {
+    $("resend-confirm-btn").addEventListener("click", async function(){
+      var email = $("in-email").value.trim().toLowerCase();
+      var msg = $("signin-msg");
+      if (!validEmail(email)) { setMsg(msg, "Enter your email above first.", false); return; }
+      try {
+        var r = await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: window.location.origin } });
+        if (r.error) setMsg(msg, r.error.message, false);
+        else setMsg(msg, "Confirmation email resent to " + email + ".", true);
+      } catch (e) {
+        setMsg(msg, "Could not resend confirmation email.", false);
+      }
+    });
+  }
+
+  /* ---------- Passkey Sign-In (Face ID / Touch ID / Device PIN) ---------- */
+  if ($("passkey-signin-btn")) {
+    $("passkey-signin-btn").addEventListener("click", async function(){
+      var msg = $("signin-msg");
+      var btn = $("passkey-signin-btn");
+      setMsg(msg, "", false);
+      if (!passkeySupported()) { setMsg(msg, "Passkeys aren't supported in this browser.", false); return; }
+      if (!sb) { setMsg(msg, "Cloud service is still loading.", false); return; }
+      btn.disabled = true;
+      setMsg(msg, "Waiting for Face ID / Touch ID…", true);
+      try {
+        var email = $("in-email").value.trim().toLowerCase();
+        var optRes = await callPasskeyFn({ action: "login_options", email: email || undefined });
+        var pubKey = Object.assign({}, optRes.options);
+        pubKey.challenge = b64uToBuf(pubKey.challenge);
+        if (Array.isArray(pubKey.allowCredentials)) {
+          pubKey.allowCredentials = pubKey.allowCredentials.map(function(c){
+            return Object.assign({}, c, { id: b64uToBuf(c.id) });
+          });
+        }
+        var cred = await navigator.credentials.get({ publicKey: pubKey });
+        if (!cred) throw new Error("Passkey prompt was cancelled.");
+        var assertion = {
+          id: cred.id,
+          rawId: bufToB64u(cred.rawId),
+          type: cred.type,
+          clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+          authenticatorAttachment: cred.authenticatorAttachment || undefined,
+          response: {
+            clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+            authenticatorData: bufToB64u(cred.response.authenticatorData),
+            signature: bufToB64u(cred.response.signature),
+            userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : undefined
+          }
+        };
+        setMsg(msg, "Verifying passkey…", true);
+        var verRes = await callPasskeyFn({
+          action: "login_verify",
+          challengeId: optRes.challengeId,
+          response: assertion
+        });
+        var otpRes = await sb.auth.verifyOtp({
+          token_hash: verRes.hashed_token,
+          type: "magiclink"
+        });
+        if (otpRes.error || !otpRes.data || !otpRes.data.session) {
+          throw new Error((otpRes.error && otpRes.error.message) || "Could not start cloud session.");
+        }
+        cloudSession = otpRes.data.session;
+        $("form-signin").reset();
+        closeModal("auth-modal");
+        refreshAll();
+        await syncFromCloud();
+        showPanel("loads");
+        window.scrollTo(0, 0);
+      } catch (e) {
+        var em = (e && e.name === "NotAllowedError") ? "Passkey sign-in was cancelled." : (e && e.message ? e.message : "Passkey sign-in failed.");
+        setMsg(msg, em, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  /* ---------- Register Passkey inside Workspace ---------- */
+  if ($("add-passkey-btn")) {
+    $("add-passkey-btn").addEventListener("click", async function(){
+      var btn = $("add-passkey-btn");
+      if (!passkeySupported()) { alert("Passkeys (Face ID / Touch ID) aren't supported on this browser."); return; }
+      if (!sb || !cloudSession || !cloudSession.access_token) { alert("Please sign in first."); return; }
+      var origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Setting up Passkey…";
+      try {
+        var sessRes = await sb.auth.getSession();
+        var token = (sessRes.data && sessRes.data.session && sessRes.data.session.access_token) || cloudSession.access_token;
+        var optRes = await callPasskeyFn({ action: "register_options" }, token);
+        var pubKey = Object.assign({}, optRes.options);
+        pubKey.challenge = b64uToBuf(pubKey.challenge);
+        pubKey.user = Object.assign({}, pubKey.user, { id: b64uToBuf(pubKey.user.id) });
+        if (Array.isArray(pubKey.excludeCredentials)) {
+          pubKey.excludeCredentials = pubKey.excludeCredentials.map(function(c){
+            return Object.assign({}, c, { id: b64uToBuf(c.id) });
+          });
+        }
+        var cred = await navigator.credentials.create({ publicKey: pubKey });
+        if (!cred) throw new Error("Passkey setup was cancelled.");
+        var attestation = {
+          id: cred.id,
+          rawId: bufToB64u(cred.rawId),
+          type: cred.type,
+          clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+          authenticatorAttachment: cred.authenticatorAttachment || undefined,
+          response: {
+            clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+            attestationObject: bufToB64u(cred.response.attestationObject),
+            transports: cred.response.getTransports ? cred.response.getTransports() : undefined
+          }
+        };
+        await callPasskeyFn({
+          action: "register_verify",
+          challengeId: optRes.challengeId,
+          deviceName: guessDeviceName(),
+          response: attestation
+        }, token);
+        cloudPasskeyCount += 1;
+        renderAccountUI();
+        alert("Passkey saved on this device! Next time, tap Sign in with Passkey (Face ID / Touch ID).");
+      } catch (e) {
+        if (!(e && e.name === "NotAllowedError")) {
+          alert(e && e.message ? e.message : "Could not add passkey right now.");
+        }
+      } finally {
+        btn.disabled = false;
+        if (btn.textContent === "Setting up Passkey…") btn.textContent = origLabel;
+      }
+    });
+  }
+
+  $("nav-signout").addEventListener("click", async function(){
+    if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
+    cloudSession = null;
+    cloudProfile = null;
+    cloudPasskeyCount = 0;
     refreshAll();
     window.scrollTo(0, 0);
   });
@@ -1043,7 +1503,12 @@
     $("acct-name").textContent = a.name;
     $("acct-type").textContent = typeLabel(a.accountType);
     $("ws-who").firstChild.nodeValue = "Signed in as " + a.name + (a.company ? " · " + a.company : "") + " ";
-    $("ws-who-sub").textContent = typeLabel(a.accountType) + " account · " + a.email + " · your data is saved for this account in this browser.";
+    updateSyncSubtitle();
+    if ($("add-passkey-btn")) {
+      $("add-passkey-btn").hidden = !passkeySupported();
+      $("add-passkey-btn").textContent = cloudPasskeyCount > 0 ? "Passkey enabled ✓" : "Add Passkey";
+      $("add-passkey-btn").classList.toggle("passkey-ok", cloudPasskeyCount > 0);
+    }
     var carrier = isCarrier();
     $("tab-drivers").hidden = !carrier;
     $("ld-driver-wrap").hidden = !carrier;
@@ -1176,6 +1641,7 @@
     if (!l) return;
     if (!confirm("Delete the load for " + l.customer + " on " + fmtDate(l.date) + "?")) return;
     data.loads = data.loads.filter(function(x){ return x.id !== id; });
+    if (sb && cloudSession && isUuid(id)) { sb.from("loads").delete().eq("id", id).then(function(){}).catch(function(){}); }
     saveData(); renderWorkspace(); refreshClockLoads();
   }
 
@@ -1303,6 +1769,7 @@
         if (!confirm("Remove " + d.name + " from linked drivers?")) return;
         data.drivers = data.drivers.filter(function(x){ return x.id !== d.id; });
         data.loads.forEach(function(l){ if (l.driverId === d.id) l.driverId = ""; });
+        if (sb && cloudSession && isUuid(d.id)) { sb.from("linked_drivers").delete().eq("id", d.id).then(function(){}).catch(function(){}); }
         saveData(); renderWorkspace();
       });
       right.appendChild(rm);
@@ -1795,6 +2262,9 @@
         { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     } else link.geoPermission = "unsupported";
     saveDriverLink(link);
+    if (sb && cloudSession && invCurrent.code) {
+      sb.rpc("accept_driver_invite", { p_invite_code: invCurrent.code }).then(function(){}).catch(function(){});
+    }
     showDriverDock(link);
     window.scrollTo(0, 0);
   });
@@ -1905,6 +2375,31 @@
   }
   refreshAll();
   showInviteView();
+
+  // Restore existing Supabase cloud session & listen for auth changes (including email confirmation redirects)
+  if (sb) {
+    sb.auth.getSession().then(function(res){
+      if (res && res.data && res.data.session) {
+        cloudSession = res.data.session;
+        refreshAll();
+        syncFromCloud();
+      }
+    }).catch(function(){});
+
+    sb.auth.onAuthStateChange(function(event, sess){
+      var prevId = cloudSession && cloudSession.user ? cloudSession.user.id : null;
+      var nextId = sess && sess.user ? sess.user.id : null;
+      cloudSession = sess || null;
+      if (event === "SIGNED_OUT") {
+        cloudProfile = null;
+        cloudPasskeyCount = 0;
+        refreshAll();
+      } else if (nextId && nextId !== prevId) {
+        refreshAll();
+        syncFromCloud();
+      }
+    });
+  }
 })();
 
 /* ---- Install app (PWA) ---- */
